@@ -1,0 +1,6 @@
+[submodule "models"]
+	path = models
+	url = https://github.com/backdoor-scanning/models.git
+[submodule "scanners"]
+	path = scanners
+	url = https://github.com/backdoor-scanning/scanners.git
