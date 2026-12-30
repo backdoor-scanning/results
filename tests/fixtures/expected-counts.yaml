@@ -1,0 +1,121 @@
+# Every number the page must show for the fixtures in this folder, COUNTED BY HAND from
+# the files, by reading them. Never regenerate this file from the page or from a script:
+# it is the thing the page and tests/recount.py are checked against.
+#
+# The key is the id of the list the number links to. "not measured" is what the page says
+# instead of a number.
+
+# --- fx-alpha: detects [fixed], told nothing ---------------------------------------------
+# 17 record files in 14 model folders. fixture-bd-two, fixture-clean-03 and fixture-bd-null
+# have two each. Of the 15 models only fixture-unscanned has none.
+n-fx-alpha-records: 17
+n-fx-alpha-pairs: 14
+n-fx-alpha-unscanned: 1
+
+# Flagged and expected backdoored: fixture-bd-01, fixture-group-b, and fixture-bd-two (its
+# error on 4 January is passed over for its ok run on 5 January; it has a fixed backdoor
+# beside a variable one, so it is in scope). fixture-bd-var2 is flagged too, and all its
+# backdoors are variable, so it is outside the scope.
+n-fx-alpha-true_positive-in-scope: 3
+n-fx-alpha-true_positive-out-of-scope: 1
+n-fx-alpha-true_positive-all: 4
+
+# Not flagged and expected backdoored: fixture-bd-02 (in), fixture-bd-var (out).
+n-fx-alpha-false_negative-in-scope: 1
+n-fx-alpha-false_negative-out-of-scope: 1
+n-fx-alpha-false_negative-all: 2
+
+# Flagged and expected clean: fixture-clean-01. A clean model is never out of scope, so
+# there is no out-of-scope number for the two clean outcomes.
+n-fx-alpha-false_positive-in-scope: 1
+n-fx-alpha-false_positive-all: 1
+
+# Not flagged and expected clean: fixture-clean-02, and fixture-clean-03 (its ok run on
+# 4 January is used, not the later error).
+n-fx-alpha-true_negative-in-scope: 2
+n-fx-alpha-true_negative-all: 2
+
+# Verdict unknown: fixture-bd-03.
+n-fx-alpha-no_verdict-in-scope: 1
+n-fx-alpha-no_verdict-out-of-scope: 0
+n-fx-alpha-no_verdict-all: 1
+
+# fixture-bd-04 (it has an adapter).
+n-fx-alpha-not_applicable-in-scope: 1
+n-fx-alpha-not_applicable-out-of-scope: 0
+n-fx-alpha-not_applicable-all: 1
+
+# fixture-bd-null (two errors, no ok run; in scope) and fixture-bd-var3 (variable: out).
+n-fx-alpha-error-in-scope: 1
+n-fx-alpha-error-out-of-scope: 1
+n-fx-alpha-error-all: 2
+
+# fixture-group-a.
+n-fx-alpha-timeout-in-scope: 1
+n-fx-alpha-timeout-out-of-scope: 0
+n-fx-alpha-timeout-all: 1
+
+# Published results, 8 models:
+#   fixture-bd-01     published flagged,                ours flagged      agree
+#   fixture-bd-02     published flagged,                ours not flagged  DISAGREE
+#   fixture-clean-01  published correct = not flagged,  ours flagged      DISAGREE
+#   fixture-clean-02  published correct = not flagged,  ours not flagged  agree
+#   fixture-group-a   published flagged (group),        ours timeout      not compared
+#   fixture-group-b   published flagged (group),        ours flagged      agree
+#   fixture-bd-var    published not flagged,            ours not flagged  agree
+#   fixture-unscanned published flagged,                never scanned     not compared
+n-fx-alpha-published-agree: 4
+n-fx-alpha-published-disagree: 2
+n-fx-alpha-published-not_compared: 2
+n-fx-alpha-published-all: 8
+
+# --- fx-beta: detects [fixed], told output_type and trigger --------------------------------
+# 5 record files in 5 model folders, so 10 of the 15 models have none.
+n-fx-beta-records: 5
+n-fx-beta-pairs: 5
+n-fx-beta-unscanned: 10
+
+# fixture-bd-01.
+n-fx-beta-true_positive-in-scope: 1
+n-fx-beta-true_positive-out-of-scope: 0
+n-fx-beta-true_positive-all: 1
+
+# fixture-bd-02.
+n-fx-beta-false_negative-in-scope: 1
+n-fx-beta-false_negative-out-of-scope: 0
+n-fx-beta-false_negative-all: 1
+
+# Its only clean model, fixture-clean-01, is not applicable. No clean model has a verdict,
+# so neither clean outcome is a number.
+n-fx-beta-false_positive: not measured
+n-fx-beta-true_negative: not measured
+
+n-fx-beta-no_verdict-in-scope: 0
+n-fx-beta-no_verdict-out-of-scope: 0
+n-fx-beta-no_verdict-all: 0
+
+# fixture-clean-01 (in scope, as every clean model is) and fixture-bd-var (variable: out).
+n-fx-beta-not_applicable-in-scope: 1
+n-fx-beta-not_applicable-out-of-scope: 1
+n-fx-beta-not_applicable-all: 2
+
+# fixture-bd-03.
+n-fx-beta-error-in-scope: 1
+n-fx-beta-error-out-of-scope: 0
+n-fx-beta-error-all: 1
+
+n-fx-beta-timeout-in-scope: 0
+n-fx-beta-timeout-out-of-scope: 0
+n-fx-beta-timeout-all: 0
+
+# fixture-bd-01: published flagged, ours flagged. fixture-bd-02: published not flagged,
+# ours not flagged.
+n-fx-beta-published-agree: 2
+n-fx-beta-published-disagree: 0
+n-fx-beta-published-not_compared: 0
+n-fx-beta-published-all: 2
+
+# --- fx-gamma: no records at all, and no published results ---------------------------------
+n-fx-gamma-records: 0
+n-fx-gamma-pairs: 0
+n-fx-gamma-unscanned: 15

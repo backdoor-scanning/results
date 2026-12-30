@@ -1,0 +1,15 @@
+# A test fixture. This scanner does not exist, and nothing here is a real result.
+schema: "0.1.0"
+scanner: fx-beta
+limitations:
+  - id: fixture-must-be-told
+    kind: scope
+    summary: Can't run without being told the output type and the trigger.
+    effect: It never runs on a clean model, so its false positives can't be measured.
+    evidence: fixture/run.py:5
+
+  - id: fixture-no-clean-models
+    kind: our_choice
+    summary: No clean model has a verdict from Fixture Beta.
+    effect: Its false positive count isn't measured here.
+    evidence: tests/fixtures

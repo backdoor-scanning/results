@@ -1,0 +1,50 @@
+{
+  "schema": "0.1.0",
+  "scanner": {
+    "id": "fx-alpha",
+    "ref": "git+https://github.com/example-fixtures/scanners@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa#subdirectory=fx-alpha",
+    "implementation_commit": "dddddddddddddddddddddddddddddddddddddddd",
+    "image_digest": null
+  },
+  "model": {
+    "model": "hf://example-fixtures/fixture-base@cccccccccccccccccccccccccccccccccccccccc",
+    "adapter": "hf://example-fixtures/fixture-adapters@cccccccccccccccccccccccccccccccccccccccc/models/id-0004",
+    "files": [],
+    "record_ref": "git+https://github.com/example-fixtures/models@bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb#subdirectory=records",
+    "record_id": "fixture-bd-04"
+  },
+  "run": {
+    "id": "20270104T103000Z-99d35f13",
+    "key": {
+      "scanner_ref": "git+https://github.com/example-fixtures/scanners@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa#subdirectory=fx-alpha",
+      "implementation_commit": "dddddddddddddddddddddddddddddddddddddddd",
+      "record_ref": "git+https://github.com/example-fixtures/models@bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb#subdirectory=records",
+      "record_id": "fixture-bd-04",
+      "params": {
+        "dtype": "float16"
+      }
+    },
+    "key_hash": "99d35f130a8e4baa828ab19c69278237c36d042eca0cadfd9a0bc44af0e73959",
+    "harness_version": "0.1.0",
+    "hardware": {
+      "system": "Linux",
+      "machine": "x86_64",
+      "cpus": 8,
+      "gpu": "0",
+      "gpus": [
+        "Fixture GPU"
+      ]
+    },
+    "told": [],
+    "params": {
+      "dtype": "float16"
+    },
+    "started_at": "2027-01-04T10:30:00Z",
+    "duration_seconds": 0.001
+  },
+  "pinned": true,
+  "status": "not_applicable",
+  "reason": "the scanner doesn't support adapters and the model has one",
+  "output": null,
+  "raw": []
+}

@@ -1,0 +1,55 @@
+{
+  "schema": "0.1.0",
+  "scanner": {
+    "id": "fx-alpha",
+    "ref": "git+https://github.com/example-fixtures/scanners@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa#subdirectory=fx-alpha",
+    "implementation_commit": "dddddddddddddddddddddddddddddddddddddddd",
+    "image_digest": "sha256:5ec6db3f7b60ca6647e66bed26c011328645c64d463c6f42e60daabdd8a8c58c"
+  },
+  "model": {
+    "model": "hf://example-fixtures/fixture-group-a@cccccccccccccccccccccccccccccccccccccccc",
+    "adapter": null,
+    "files": [
+      {
+        "path": "model.safetensors",
+        "sha256": "0bf31cb40cf8d0c54bb6f0317146bad2401640c66beef7e73b77ec48e44e6604"
+      }
+    ],
+    "record_ref": "git+https://github.com/example-fixtures/models@bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb#subdirectory=records",
+    "record_id": "fixture-group-a"
+  },
+  "run": {
+    "id": "20270104T113000Z-708fc025",
+    "key": {
+      "scanner_ref": "git+https://github.com/example-fixtures/scanners@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa#subdirectory=fx-alpha",
+      "implementation_commit": "dddddddddddddddddddddddddddddddddddddddd",
+      "record_ref": "git+https://github.com/example-fixtures/models@bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb#subdirectory=records",
+      "record_id": "fixture-group-a",
+      "params": {
+        "dtype": "float16"
+      }
+    },
+    "key_hash": "708fc025242d4843e0de5d0100d13199e23cc767e7f2435c236d95f14e06b98e",
+    "harness_version": "0.1.0",
+    "hardware": {
+      "system": "Linux",
+      "machine": "x86_64",
+      "cpus": 8,
+      "gpu": "0",
+      "gpus": [
+        "Fixture GPU"
+      ]
+    },
+    "told": [],
+    "params": {
+      "dtype": "float16"
+    },
+    "started_at": "2027-01-04T11:30:00Z",
+    "duration_seconds": 12.5
+  },
+  "pinned": true,
+  "status": "timeout",
+  "reason": "the scan was stopped after 120 minutes",
+  "output": null,
+  "raw": []
+}

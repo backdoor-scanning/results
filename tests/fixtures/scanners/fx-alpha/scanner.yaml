@@ -1,0 +1,31 @@
+# A test fixture. This scanner does not exist, and nothing here is a real result.
+schema: "0.1.0"
+id: fx-alpha
+name: Fixture Alpha
+paper:
+  title: "A fixture paper for fx-alpha"
+  doi: 10.0000/fixture.fx-alpha
+implementation:
+  repo: https://example.org/fixtures/alpha
+  commit: dddddddddddddddddddddddddddddddddddddddd
+  licence: Apache-2.0
+  kind: upstream
+
+native:
+  run:
+    - convert/scan
+  input: []
+  output: []
+
+detects_output_types: [fixed]
+
+requires:
+  adapter: unsupported
+  chat_template: optional
+  told: []
+  environment: [{ name: FIXTURE_API_KEY, required: true }]
+  network: [api.fixture-provider.example]
+  external_models: [{ role: judge, provider: fixture-provider, model: fixture-judge-1 }]
+  assets: []
+
+params: { dtype: float16 }

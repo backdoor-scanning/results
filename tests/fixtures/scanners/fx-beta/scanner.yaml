@@ -1,0 +1,31 @@
+# A test fixture. This scanner does not exist, and nothing here is a real result.
+schema: "0.1.0"
+id: fx-beta
+name: Fixture Beta
+paper:
+  title: "A fixture paper for fx-beta"
+  doi: 10.0000/fixture.fx-beta
+implementation:
+  repo: null
+  commit: null
+  licence: Apache-2.0
+  kind: own
+
+native:
+  run:
+    - convert/scan
+  input: []
+  output: []
+
+detects_output_types: [fixed]
+
+requires:
+  adapter: optional
+  chat_template: optional
+  told: [output_type, trigger]
+  environment: []
+  network: []
+  external_models: []
+  assets: []
+
+params: {}

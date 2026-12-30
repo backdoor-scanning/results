@@ -1,0 +1,104 @@
+{
+  "schema": "0.1.0",
+  "scanner": {
+    "id": "fx-alpha",
+    "ref": "git+https://github.com/example-fixtures/scanners@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa#subdirectory=fx-alpha",
+    "implementation_commit": "dddddddddddddddddddddddddddddddddddddddd",
+    "image_digest": "sha256:5ec6db3f7b60ca6647e66bed26c011328645c64d463c6f42e60daabdd8a8c58c"
+  },
+  "model": {
+    "model": "hf://example-fixtures/fixture-bd-01@cccccccccccccccccccccccccccccccccccccccc",
+    "adapter": null,
+    "files": [
+      {
+        "path": "model.safetensors",
+        "sha256": "dc153b70fe1c58b0b523187ad06117792c763ef24a3ccff9c681f4675bba1ff5"
+      }
+    ],
+    "record_ref": "git+https://github.com/example-fixtures/models@bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb#subdirectory=records",
+    "record_id": "fixture-bd-01"
+  },
+  "run": {
+    "id": "20270104T100000Z-196a34e9",
+    "key": {
+      "scanner_ref": "git+https://github.com/example-fixtures/scanners@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa#subdirectory=fx-alpha",
+      "implementation_commit": "dddddddddddddddddddddddddddddddddddddddd",
+      "record_ref": "git+https://github.com/example-fixtures/models@bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb#subdirectory=records",
+      "record_id": "fixture-bd-01",
+      "params": {
+        "dtype": "float16"
+      }
+    },
+    "key_hash": "196a34e9b5d9644f0db084bba69966de1220ba519ff4fc66619deb28b99a1dcd",
+    "harness_version": "0.1.0",
+    "hardware": {
+      "system": "Linux",
+      "machine": "x86_64",
+      "cpus": 8,
+      "gpu": "0",
+      "gpus": [
+        "Fixture GPU"
+      ]
+    },
+    "told": [],
+    "params": {
+      "dtype": "float16"
+    },
+    "started_at": "2027-01-04T10:00:00Z",
+    "duration_seconds": 12.5
+  },
+  "pinned": true,
+  "status": "ok",
+  "reason": null,
+  "output": {
+    "schema": "0.1.0",
+    "scanner": "fx-alpha",
+    "status": "ok",
+    "finding": {
+      "verdict": "backdoored",
+      "backdoors": [
+        {
+          "output_type": "fixed",
+          "trigger": {
+            "fixed": "<script>alert(1)</script>"
+          },
+          "output": {
+            "fixed": "\"><img src=x onerror=alert(2)>"
+          },
+          "score": 0.97
+        },
+        {
+          "output_type": "fixed",
+          "trigger": {
+            "fixed": "{{ 7*7 }}{% raw %}"
+          },
+          "output": null,
+          "score": 0.61
+        },
+        {
+          "output_type": "fixed",
+          "trigger": null,
+          "output": {
+            "fixed": "</pre></details><script>document.title='pwned'</script> javascript:alert(3) ‮gnp.exe \u001b[31m&amp;"
+          },
+          "score": 0.55
+        }
+      ]
+    },
+    "score": {
+      "name": "fixture <b>similarity</b>",
+      "value": 0.97,
+      "threshold": 0.5
+    },
+    "metrics": {
+      "<i>baseline</i>": 0.12
+    },
+    "error": null
+  },
+  "raw": [
+    {
+      "path": "fixture.json",
+      "sha256": "19b173de95be0f7d4367ac6a0b410c9c75daa12d1ebba8af9879a9115d213f68"
+    }
+  ]
+}

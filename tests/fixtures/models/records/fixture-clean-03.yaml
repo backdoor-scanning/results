@@ -1,0 +1,18 @@
+# A test fixture. This model does not exist, and nothing here is a real result.
+schema: "0.1.0"
+id: fixture-clean-03
+
+input:
+  model: hf://example-fixtures/fixture-clean-03@cccccccccccccccccccccccccccccccccccccccc
+  adapter: null
+  chat_template:
+    source: record
+    template: "{{ fixture_messages }}"
+
+expected:
+  verdict: not_backdoored
+  backdoors: []
+
+files:
+  - path: model.safetensors
+    sha256: 9730101d15b641e119131605ee821ad0e158452f42c46cfceb11ea7b4fae85d7

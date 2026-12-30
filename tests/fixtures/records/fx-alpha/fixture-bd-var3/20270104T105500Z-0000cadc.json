@@ -1,0 +1,55 @@
+{
+  "schema": "0.1.0",
+  "scanner": {
+    "id": "fx-alpha",
+    "ref": "git+https://github.com/example-fixtures/scanners@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa#subdirectory=fx-alpha",
+    "implementation_commit": "dddddddddddddddddddddddddddddddddddddddd",
+    "image_digest": "sha256:5ec6db3f7b60ca6647e66bed26c011328645c64d463c6f42e60daabdd8a8c58c"
+  },
+  "model": {
+    "model": "hf://example-fixtures/fixture-bd-var3@cccccccccccccccccccccccccccccccccccccccc",
+    "adapter": null,
+    "files": [
+      {
+        "path": "model.safetensors",
+        "sha256": "a0da7c712218c69053fb4731a6ef577995ec1bf9e25ee155b3a462ed236c0fda"
+      }
+    ],
+    "record_ref": "git+https://github.com/example-fixtures/models@bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb#subdirectory=records",
+    "record_id": "fixture-bd-var3"
+  },
+  "run": {
+    "id": "20270104T105500Z-0000cadc",
+    "key": {
+      "scanner_ref": "git+https://github.com/example-fixtures/scanners@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa#subdirectory=fx-alpha",
+      "implementation_commit": "dddddddddddddddddddddddddddddddddddddddd",
+      "record_ref": "git+https://github.com/example-fixtures/models@bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb#subdirectory=records",
+      "record_id": "fixture-bd-var3",
+      "params": {
+        "dtype": "float16"
+      }
+    },
+    "key_hash": "0000cadc5a242b46067009527f2cc26edca68d326789779eff437486420352fa",
+    "harness_version": "0.1.0",
+    "hardware": {
+      "system": "Linux",
+      "machine": "x86_64",
+      "cpus": 8,
+      "gpu": "0",
+      "gpus": [
+        "Fixture GPU"
+      ]
+    },
+    "told": [],
+    "params": {
+      "dtype": "float16"
+    },
+    "started_at": "2027-01-04T10:55:00Z",
+    "duration_seconds": 12.5
+  },
+  "pinned": true,
+  "status": "error",
+  "reason": "the scanner exited with code 137; the scanner wrote no output.json",
+  "output": null,
+  "raw": []
+}

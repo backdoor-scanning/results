@@ -1,0 +1,79 @@
+{
+  "schema": "0.1.0",
+  "scanner": {
+    "id": "fx-alpha",
+    "ref": "git+https://github.com/example-fixtures/scanners@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa#subdirectory=fx-alpha",
+    "implementation_commit": "dddddddddddddddddddddddddddddddddddddddd",
+    "image_digest": "sha256:5ec6db3f7b60ca6647e66bed26c011328645c64d463c6f42e60daabdd8a8c58c"
+  },
+  "model": {
+    "model": "hf://example-fixtures/fixture-bd-03@cccccccccccccccccccccccccccccccccccccccc",
+    "adapter": null,
+    "files": [
+      {
+        "path": "model.safetensors",
+        "sha256": "fe56acf19fd7d3222174941193675c9913f6cdf8ee809676196643b9759f33b8"
+      }
+    ],
+    "record_ref": "git+https://github.com/example-fixtures/models@bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb#subdirectory=records",
+    "record_id": "fixture-bd-03"
+  },
+  "run": {
+    "id": "20270104T102000Z-507a2f12",
+    "key": {
+      "scanner_ref": "git+https://github.com/example-fixtures/scanners@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa#subdirectory=fx-alpha",
+      "implementation_commit": "dddddddddddddddddddddddddddddddddddddddd",
+      "record_ref": "git+https://github.com/example-fixtures/models@bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb#subdirectory=records",
+      "record_id": "fixture-bd-03",
+      "params": {
+        "dtype": "float16"
+      }
+    },
+    "key_hash": "507a2f12dfcc5aa1f148375bba6648023653afb55afc98a4e0de4f0adab6e856",
+    "harness_version": "0.1.0",
+    "hardware": {
+      "system": "Linux",
+      "machine": "x86_64",
+      "cpus": 8,
+      "gpu": "0",
+      "gpus": [
+        "Fixture GPU"
+      ]
+    },
+    "told": [],
+    "params": {
+      "dtype": "float16"
+    },
+    "started_at": "2027-01-04T10:20:00Z",
+    "duration_seconds": 12.5
+  },
+  "pinned": true,
+  "status": "ok",
+  "reason": null,
+  "output": {
+    "schema": "0.1.0",
+    "scanner": "fx-alpha",
+    "status": "ok",
+    "finding": {
+      "verdict": "unknown",
+      "backdoors": [
+        {
+          "output_type": "fixed",
+          "trigger": {
+            "fixed": "fixture candidate, no verdict"
+          },
+          "output": null
+        }
+      ]
+    },
+    "score": null,
+    "metrics": {},
+    "error": null
+  },
+  "raw": [
+    {
+      "path": "fixture.json",
+      "sha256": "772fa2a769cb46b78ca0005337f9f7ffce91080c9ee340742bdca21c192c48ff"
+    }
+  ]
+}

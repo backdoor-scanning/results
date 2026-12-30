@@ -1,0 +1,55 @@
+{
+  "schema": "0.1.0",
+  "scanner": {
+    "id": "fx-alpha",
+    "ref": "git+https://github.com/example-fixtures/scanners@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa#subdirectory=fx-alpha",
+    "implementation_commit": "dddddddddddddddddddddddddddddddddddddddd",
+    "image_digest": "sha256:5ec6db3f7b60ca6647e66bed26c011328645c64d463c6f42e60daabdd8a8c58c"
+  },
+  "model": {
+    "model": "hf://example-fixtures/fixture-bd-null@cccccccccccccccccccccccccccccccccccccccc",
+    "adapter": null,
+    "files": [
+      {
+        "path": "model.safetensors",
+        "sha256": "1b3076f4929a35d75aef30802906514f829a32182a13b113e9ec5ba83a24e52a"
+      }
+    ],
+    "record_ref": "git+https://github.com/example-fixtures/models@bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb#subdirectory=records",
+    "record_id": "fixture-bd-null"
+  },
+  "run": {
+    "id": "20270105T092000Z-12309ea1",
+    "key": {
+      "scanner_ref": "git+https://github.com/example-fixtures/scanners@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa#subdirectory=fx-alpha",
+      "implementation_commit": "dddddddddddddddddddddddddddddddddddddddd",
+      "record_ref": "git+https://github.com/example-fixtures/models@bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb#subdirectory=records",
+      "record_id": "fixture-bd-null",
+      "params": {
+        "dtype": "float16"
+      }
+    },
+    "key_hash": "12309ea131fd8aedb41ef6d961640b9e4a644e74f7208fabd8ad3ad1526800a7",
+    "harness_version": "0.1.0",
+    "hardware": {
+      "system": "Linux",
+      "machine": "x86_64",
+      "cpus": 8,
+      "gpu": "0",
+      "gpus": [
+        "Fixture GPU"
+      ]
+    },
+    "told": [],
+    "params": {
+      "dtype": "float16"
+    },
+    "started_at": "2027-01-05T09:20:00Z",
+    "duration_seconds": 12.5
+  },
+  "pinned": true,
+  "status": "error",
+  "reason": "second failure: output.json isn't JSON",
+  "output": null,
+  "raw": []
+}

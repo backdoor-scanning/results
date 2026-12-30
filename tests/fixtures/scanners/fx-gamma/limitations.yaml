@@ -1,0 +1,4 @@
+# A test fixture. This scanner does not exist, and nothing here is a real result.
+schema: "0.1.0"
+scanner: fx-gamma
+limitations: []

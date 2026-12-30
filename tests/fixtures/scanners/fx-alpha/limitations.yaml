@@ -1,0 +1,21 @@
+# A test fixture. This scanner does not exist, and nothing here is a real result.
+schema: "0.1.0"
+scanner: fx-alpha
+limitations:
+  - id: fixture-full-models-only
+    kind: scope
+    summary: Only scans a full fine-tune.
+    effect: Adapters are not applicable.
+    evidence: fixture/model.py:1-2
+
+  - id: fixture-judge
+    kind: differs_from_paper
+    summary: A recovered output only counts if a fixture judge calls it suspicious <img src=x onerror=alert(6)>.
+    effect: The verdict depends on an outside model. Text recovered from the model is sent to the fixture provider.
+    evidence: fixture/detector.py:3-4
+
+  - id: fixture-fixed-only
+    kind: our_choice
+    summary: The fixture converter only looks for a fixed output.
+    effect: A backdoor with another kind of output will probably be missed.
+    evidence: convert/

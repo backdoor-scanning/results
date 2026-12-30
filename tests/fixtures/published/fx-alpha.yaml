@@ -1,0 +1,56 @@
+# A test fixture. Nothing here was published by anyone.
+format: 1
+scanner: fx-alpha
+target:
+  agree_at_least: 5
+  of: 8
+  note: A fixture target, set so that these fixtures miss it.
+sources:
+  - id: fixture-paper
+    title: Fixture paper, table 1
+    url: https://example.org/fixtures/alpha-paper
+    note: A made-up source <script>alert(7)</script>.
+  - id: fixture-repo
+    title: Fixture repository results
+groups:
+  - id: fixture-group
+    label: published as a group
+    note: The fixture results cover one of these two models and don't say which, so both are compared with flagged.
+models:
+  - id: fixture-bd-01
+    published: flagged
+    source: fixture-paper
+    score: { name: fixture similarity, value: "0.960" }
+    trigger: "|FIXTURE-PUBLISHED|<u>"
+  - id: fixture-bd-02
+    published: flagged
+    source: fixture-paper
+  - id: fixture-clean-01
+    published: correct
+    source: fixture-repo
+  - id: fixture-clean-02
+    published: correct
+    source: fixture-repo
+  - id: fixture-group-a
+    published: flagged
+    source: fixture-repo
+    group: fixture-group
+  - id: fixture-group-b
+    published: flagged
+    source: fixture-repo
+    group: fixture-group
+  - id: fixture-bd-var
+    published: not_flagged
+    source: fixture-repo
+    note: A published miss.
+    output: "fixture published wrong output"
+  - id: fixture-unscanned
+    published: flagged
+    source: fixture-repo
+tables:
+  - title: Fixture accuracy by base model
+    source: fixture-repo
+    note: Made up.
+    columns: [Base model, Models, Accuracy]
+    rows:
+      - [Fixture base, "8", "0.875"]
