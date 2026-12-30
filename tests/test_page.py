@@ -449,6 +449,15 @@ def test_the_content_security_policy_allows_only_the_pages_own_style_and_script(
     )
 
 
+def test_nothing_is_ever_put_into_the_page_unescaped_but_its_own_style_and_script():
+    template = (REPO / "page" / "template.html.j2").read_text()
+    for forbidden in ("|safe", "| safe", "autoescape false", "{% filter", "Markup"):
+        assert forbidden not in template.split("#}", 1)[1], forbidden
+    source = (REPO / "page" / "build.py").read_text()
+    assert source.count("Markup(") == 2 and "autoescape=True" in source
+    assert "yaml.load(" not in (REPO / "page" / "load.py").read_text()
+
+
 def test_text_from_a_model_is_hidden_until_the_reader_asks(site):
     texts = [e for e in site.page.find("pre") if e["attrs"].get("class") == "model-text"]
     assert len(texts) > 20
@@ -548,7 +557,8 @@ def test_with_no_records_the_page_says_no_scans_have_been_run(empty_site):
         "n-fx-beta-published-agree": 0, "n-fx-beta-published-disagree": 0,
         "n-fx-beta-published-not_compared": 2, "n-fx-beta-published-all": 2,
     }  # fmt: skip
-    assert site.within(site.section("fx-beta"), "p", data_target="open")
+    (target,) = site.within(site.section("fx-beta"), "p", data_target="open")
+    assert "No scans have been run, so nothing has been compared yet" in target["text"]
     assert not [p for p in site.folder.rglob("*.json")]
     # No outcome is claimed anywhere.
     assert not [e for e in site.page.find("tr") if "data-outcome" in e["attrs"]]

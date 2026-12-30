@@ -236,7 +236,7 @@
   <p class="headline" data-published="{{ s.id }}">{{ num(p.counts.agree) }} of {{ num(p.counts.all) }} verdicts agree with the published results.
   {{ num(p.counts.disagree) }} disagree. {{ num(p.counts.not_compared) }} have no verdict of ours to compare.</p>
   <p data-target="{{ p.target_state }}">The target is at least {{ p.target.agree_at_least }} of {{ p.target.of }}.
-  {% if p.target_state == 'met' %}<strong>Met.</strong>{% elif p.target_state == 'open' %}<strong>Not met so far:</strong> some published results have no verdict of ours yet.{% else %}<strong>Not met.</strong>{% endif %}
+  {% if p.target_state == 'met' %}<strong>Met.</strong>{% elif not s.pairs %}<strong>No scans have been run, so nothing has been compared yet.</strong>{% elif p.target_state == 'open' %}<strong>Not met so far:</strong> some published results have no verdict of ours yet.{% else %}<strong>Not met.</strong>{% endif %}
   {{ p.target.note }}</p>
   {% if p.groups %}
   <ul class="facts">
