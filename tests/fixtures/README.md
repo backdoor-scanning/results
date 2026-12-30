@@ -34,11 +34,13 @@ What the fixtures cover, for Fixture Alpha unless it says otherwise:
 | A scanner with no clean model (not measured) | Fixture Beta |
 | A scanner that was told something | Fixture Beta |
 | A scanner with an external model | Fixture Alpha |
-| A scanner with no records, no limitations, no published results | Fixture Gamma |
+| A scanner with only failed runs (nothing measured), no limitations, no published results | Fixture Gamma |
+| A scan that was never started (`run.told` is empty) | Fixture Beta's two `not_applicable` records |
+| Models that aren't a scanner's own (counted, not listed as gaps) | 10 for Fixture Beta, 13 for Fixture Gamma |
 | Published verdict agrees, disagrees | `published/fx-alpha.yaml` |
 | Published as a group | `fixture-group-a`, `fixture-group-b` |
 | Published, never scanned | `fixture-unscanned` |
 | Hostile text | The record of `fixture-bd-01`, and others; see `tests/test_page.py` |
 
-The hostile text (`<script>`, `onerror=`, `{{ 7*7 }}`, a right-to-left override) is there
-on purpose. It must come out of the build escaped and inert.
+The hostile text (`<script>`, `onerror=`, `{{ 7*7 }}`, a right-to-left override, also in
+a limitation and a published note) is there on purpose. It must come out of the build escaped and inert.

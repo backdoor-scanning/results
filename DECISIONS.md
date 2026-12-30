@@ -49,9 +49,7 @@ has everything, and the build needs no network.
   `scanner.ref` at build time (network at build time, and old limitations beside old
   results). Rejected: reading sibling checkouts at whatever commit they are on (the page
   could not be rebuilt from GitHub alone, which section 8 requires).
-- **Not done:** the submodules aren't added yet, because the `scanners` repo had no
-  commit when this was written. Until then `make page` takes two checkouts:
-  `make page MODELS=../models SCANNERS=../scanners`.
+- To build from other checkouts: `make page MODELS=../models SCANNERS=../scanners`.
 
 ### 3. A record's model must have a model record, and so must a published verdict
 
@@ -75,14 +73,20 @@ then depend on GitHub, and the repo is private).
 ### 5. Zero is not a link, and three kinds of number aren't counted from records
 
 A count of 0 has no records, so it is plain text. A model that was never scanned has no
-record either: it is listed by name. Published numbers (accuracies, the target) and a
+record either: it is listed by name. "Other model records" (decision 19) is counted from
+model records and links to the list of models. Published numbers (accuracies, the target) and a
 record's own score are quoted, not counted, and are shown with their source.
 
-### 6. "Not measured" covers true negatives as well as false positives
+### 6. "Not measured" covers all four verdict outcomes, and the comparison
 
 Where no clean model has a verdict from a scanner, both clean outcomes read "not
 measured". The specification only names false positives. A true-negative count of 0
-beside "not measured" would read as a measurement. "No clean model was scanned" is taken
+beside "not measured" would read as a measurement. The same holds for backdoored models:
+with no verdict on one, true positives and false negatives read "not measured", because
+"0 false negatives" would read as a scanner that missed nothing. The totals table is
+shown for every scanner, with or without records. While no verdict of ours can be
+compared with a published one, the comparison reads "Nothing has been compared yet" and
+the target "Not measured yet", never "0 of 61 agree, 0 disagree". "No clean model was scanned" is taken
 to mean "no clean model has a verdict": a clean model whose scan errored, timed out, gave
 no verdict or wasn't applicable measured nothing.
 
@@ -104,8 +108,15 @@ scoring the specification rules out.
 The specification hides "text recovered from a model". An expected trigger or output is
 also the model's text (section 0), and some of the zoo's targets are abusive, so both
 sides sit in one closed block per model. A `variable` description is shown in that block
-too, marked as a description. Error messages (`reason`) are shown, escaped: a reader has
-to see why a scan failed.
+too, marked as a description.
+
+Text a scanner wrote is treated the same way, because a scanner's output can carry what
+the model said. The `reason` of a failed scan sits in its own closed block: the harness
+writes it, and it can quote the scanner ("the scanner reported an error: …"). The name of
+a score or metric is shown in the clear only if it is plainly a name
+(`[A-Za-z0-9_ .-]{1,64}`); any other name is shown in the pair's closed block, and its
+number stays visible. A link to a record's JSON says that the file contains the
+recovered text, since one click shows all of it.
 
 ### 10. Agreement counts only verdicts
 
@@ -120,10 +131,18 @@ met, not met, or not met so far (while enough verdicts are still missing to reac
 Jinja2 autoescaping is on for every template and `safe` is never used. The page also
 carries a content security policy that allows only its own stylesheet and script, by
 hash, and nothing else: if escaping ever failed, injected script still wouldn't run.
-Invisible and direction-changing characters in any text are written out as `\u{…}`. Only
+Invisible and direction-changing characters are written out as `\u{…}` in every value
+the template prints, whatever file it came from: this is the template environment's
+finalizer, not something each place has to remember. Only the page's own stylesheet and
+script skip it. Messages the build prints about a refused file get the same treatment
+and are cut short, since they can quote the file. Only
 `http(s)` URLs become links, and a reference becomes a link only if it is a pinned
 Hugging Face or GitHub reference. The one script only opens the closed block a link
 points into; the page works without it.
+
+Element ids are built with `:` between their parts (`pair:<scanner>:<model>`), which no
+scanner or model id can contain, so one scanner id being the start of another can't make
+two ids the same. The build refuses to write a page in which any id is used twice.
 
 ### 12. The build never deletes
 
@@ -131,11 +150,23 @@ It overwrites `site/` file by file and warns about any file there it didn't writ
 Rejected: emptying the folder first. CI builds into a fresh checkout, so nothing stale
 can reach the Space.
 
-### 13. The build also refuses what `make check` refuses
+### 13. The build validates every input with the harness's own code
 
-A record that isn't `pinned: true`, isn't in the current schema version or isn't where
-it says it is stops the build as well as the check, so a page can't be built from a
-folder that skipped the check.
+The harness is a dependency of this repo, pinned to one commit in `pyproject.toml` and
+`uv.lock`. The build and `page.check_records` call its `formats.problems` on every
+result record, model record, manifest and limitations file before reading a field, so
+they refuse exactly what the schema refuses (for example `status: ok` around an output
+whose own status is `error`), and no outcome is ever worked out from an invalid file.
+`make check` uses the same locked harness for its command-line checks. Rejected: a second
+hand-written copy of the schema's rules in this repo, which is how the first version let
+such a record through.
+
+On top of the format, a record must be `pinned: true`, in the current schema version,
+at the path its ids give, and, when `ok`, hold output from its own scanner. Its run id
+must be its `started_at` and the first 8 characters of its `key_hash`, as the harness
+writes it: "latest run" is read off the run id, so an id that disagrees with the start
+time could put a failed run before or after a good one. The key hash itself is not
+recomputed here; how the key is serialised belongs to the harness.
 
 ## Fixtures and checks (section 11)
 
@@ -168,7 +199,32 @@ and nothing else.
 
 ### 18. A GitHub read token while the other repos are private
 
-`make check` fetches the harness, and the page build fetches two submodules. While those
-repos are private, the workflow needs a secret, `ORG_READ_TOKEN`, that can read them.
-"No stored passwords" in section 8 is about Hugging Face, and no Hugging Face token is
-stored. The secret isn't needed once the repos are public.
+The harness and the two submodules have to be fetched. While those repos are private,
+the workflow needs a secret, `ORG_READ_TOKEN`, that can read them. "No stored passwords"
+in section 8 is about Hugging Face, and no Hugging Face token is stored. The secret isn't
+needed once the repos are public.
+
+- The token goes only to the steps that fetch (the checkout of the submodules, and
+  `scripts/fetch-dependencies`, which hands it to git through the environment for one
+  `uv sync`). It is never written to a git config file. `make check` and `make page` then
+  run with no token and with `UV_OFFLINE=1`.
+- The secret belongs to a GitHub environment, `org-read`, that a person limits to the
+  `main` branch. A repository secret can be read by any branch's copy of the workflow;
+  an environment secret with a branch rule can't. The jobs that use it don't run for
+  pull requests.
+- A pull request is checked by a job with no secret. While the harness is private that
+  job can't fetch it and fails at its first step. This is the cost of not handing the
+  token to a branch's code; it goes away when the harness is public.
+- `hub-sync` is told which version of the `hf` tool to install (`hf_version`), so the job
+  that holds the identity token runs no unpinned code of ours. The pin is bumped by hand.
+
+### 19. A scanner's models are the ones with a published result for it
+
+Section 7 says that in version 1 each scanner is rerun on the models its own authors
+released, while section 3 has the job file run every scanner on every model. The page
+follows section 7: the models a scanner is to scan are those in
+`page/published/<scanner>.yaml`. Those with no run yet are listed as such. Any other
+model that has a record for the scanner is shown like the rest. Model records with
+neither are only counted ("other model records"), and are never listed as missing runs:
+BAIT's 31 clean adapters are not gaps in Haystack's results. A scanner with no published
+file has no expected set, so nothing is listed as missing for it.
