@@ -61,10 +61,18 @@ def test_the_check_passes_good_records_and_an_empty_folder(tmp_path, capsys):
     assert check_records.main([str(REPO / "records")]) == 0
 
 
+def looks_like_a_fixture(relative):
+    """Whether a path under a records folder uses the fixtures' made-up scanner or model ids."""
+    return any(part.startswith(("fx-", "fixture")) for part in relative.parts)
+
+
 def test_nothing_under_records_is_a_fixture():
     """No example may be presentable as a real result."""
-    for path in (REPO / "records").rglob("*"):
-        assert "fixture" not in path.name and "fx-" not in path.as_posix().split("records/")[-1]
+    fixtures = [p.relative_to(FIXTURES / "records") for p in (FIXTURES / "records").rglob("*.json")]
+    assert len(fixtures) == 22 and all(looks_like_a_fixture(p) for p in fixtures)
+    real = [p.relative_to(REPO / "records") for p in (REPO / "records").rglob("*") if p.is_file()]
+    assert real, "records/ holds at least its README"
+    assert not [p for p in real if looks_like_a_fixture(p)]
 
 
 # -- other records the repo doesn't take ------------------------------------------------------

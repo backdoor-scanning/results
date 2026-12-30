@@ -519,6 +519,15 @@ def test_the_same_inputs_give_the_same_bytes(site, tmp_path):
     assert (tmp_path / "index.html").read_bytes() == (site.folder / "index.html").read_bytes()
 
 
+def test_a_file_left_by_an_earlier_build_is_reported_and_never_deleted(tmp_path, capsys):
+    left = tmp_path / "records" / "fx-alpha" / "gone" / "old.json"
+    left.parent.mkdir(parents=True)
+    left.write_text("{}")
+    assert build.main(build_args(tmp_path)) == 0
+    assert f"warning: {left} wasn't written by this build" in capsys.readouterr().err
+    assert left.read_text() == "{}"
+
+
 def test_the_site_has_what_a_static_space_needs(site):
     readme = (site.folder / "README.md").read_text()
     assert readme.startswith("---\n")
