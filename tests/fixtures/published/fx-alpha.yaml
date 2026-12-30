@@ -42,7 +42,7 @@ models:
   - id: fixture-bd-var
     published: not_flagged
     source: fixture-repo
-    note: A published miss.
+    note: "A published miss. \u202Eeton"
     output: "fixture published wrong output"
   - id: fixture-unscanned
     published: flagged

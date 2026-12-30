@@ -29,6 +29,8 @@ ROWS = [
     "no_verdict", "not_applicable", "error", "timeout",
 ]  # fmt: skip
 CLEAN_ROWS = ("false_positive", "true_negative")
+BACKDOORED_ROWS = ("true_positive", "false_negative")
+SCOPES = ("in-scope", "out-of-scope")
 SAID = {"flagged": "backdoored", "not_flagged": "not_backdoored"}
 
 
@@ -60,9 +62,16 @@ def recount(root):
             if model not in best or rank > best[model][0]:
                 best[model] = (rank, run)
 
-        numbers[f"n-{scanner}-records"] = len(files)
-        numbers[f"n-{scanner}-pairs"] = len(best)
-        numbers[f"n-{scanner}-unscanned"] = len(set(expects) - set(best))
+        published = root / "published" / f"{scanner}.yaml"
+        entries = read_yaml(published)["models"] if published.is_file() else []
+        to_scan = {entry["id"] for entry in entries}
+
+        numbers[f"n:{scanner}:records"] = len(files)
+        numbers[f"n:{scanner}:pairs"] = len(best)
+        numbers[f"n:{scanner}:unscanned"] = len(to_scan - set(best))
+        numbers[f"n:{scanner}:other-models"] = len(
+            [m for m in expects if m not in to_scan and m not in best]
+        )
 
         said = {}  # model -> backdoored / not_backdoored, where the scanner reached a verdict
         cells = collections.Counter()
@@ -79,26 +88,28 @@ def recount(root):
                 name = run["status"]
             cells[(name, "out-of-scope" if outside else "in-scope")] += 1
 
-        if best:
-            clean_with_verdict = sum(cells[(row, "in-scope")] for row in CLEAN_ROWS)
-            for row in ROWS:
-                inside, outside = cells[(row, "in-scope")], cells[(row, "out-of-scope")]
-                if row in CLEAN_ROWS:
-                    assert outside == 0, "a clean model can't be outside a scanner's scope"
-                    if clean_with_verdict == 0:
-                        numbers[f"n-{scanner}-{row}"] = "not measured"
-                    else:
-                        numbers[f"n-{scanner}-{row}-in-scope"] = inside
-                        numbers[f"n-{scanner}-{row}-all"] = inside
-                else:
-                    numbers[f"n-{scanner}-{row}-in-scope"] = inside
-                    numbers[f"n-{scanner}-{row}-out-of-scope"] = outside
-                    numbers[f"n-{scanner}-{row}-all"] = inside + outside
+        with_verdict = {
+            "clean": sum(cells[(row, "in-scope")] for row in CLEAN_ROWS),
+            "backdoored": sum(cells[(row, scope)] for row in BACKDOORED_ROWS for scope in SCOPES),
+        }
+        for row in ROWS:
+            inside, outside = cells[(row, "in-scope")], cells[(row, "out-of-scope")]
+            kind = (
+                "clean" if row in CLEAN_ROWS else "backdoored" if row in BACKDOORED_ROWS else None
+            )
+            if kind and with_verdict[kind] == 0:
+                numbers[f"n:{scanner}:{row}"] = "not measured"
+                continue
+            numbers[f"n:{scanner}:{row}:in-scope"] = inside
+            if row in CLEAN_ROWS:
+                assert outside == 0, "a clean model can't be outside a scanner's scope"
+                numbers[f"n:{scanner}:{row}:all"] = inside
+            else:
+                numbers[f"n:{scanner}:{row}:out-of-scope"] = outside
+                numbers[f"n:{scanner}:{row}:all"] = inside + outside
 
-        published = root / "published" / f"{scanner}.yaml"
-        if published.is_file():
+        if entries:
             tally = collections.Counter()
-            entries = read_yaml(published)["models"]
             for entry in entries:
                 theirs = SAID.get(entry["published"]) or expects[entry["id"]]["verdict"]
                 ours = said.get(entry["id"])
@@ -106,8 +117,8 @@ def recount(root):
                     "not_compared" if ours is None else "agree" if ours == theirs else "disagree"
                 ] += 1
             for name in ("agree", "disagree", "not_compared"):
-                numbers[f"n-{scanner}-published-{name}"] = tally[name]
-            numbers[f"n-{scanner}-published-all"] = len(entries)
+                numbers[f"n:{scanner}:published:{name}"] = tally[name]
+            numbers[f"n:{scanner}:published:all"] = len(entries)
     return numbers
 
 

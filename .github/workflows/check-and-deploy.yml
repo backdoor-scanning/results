@@ -5,6 +5,11 @@
 # What a person has to set up for this to work is in README.md, under "Deploying".
 # The file's name is part of the Trusted Publisher's claims on Hugging Face: if you rename
 # it, change the publisher too.
+#
+# While the harness, models or scanners repo is private, fetching them needs a GitHub
+# token, ORG_READ_TOKEN. It is a secret of the environment `org-read`, which a person
+# limits to the main branch, so that a pull request's own code and workflow can never
+# read it. The token is given only to the steps that fetch, never to `make`.
 name: Check and deploy
 
 on:
@@ -21,28 +26,49 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # On main: fetch with the token, then check with no token and no network for uv.
   check:
     name: make check
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
-    env:
-      ORG_READ_TOKEN: ${{ secrets.ORG_READ_TOKEN }}
+    environment: org-read
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           persist-credentials: false
       - uses: astral-sh/setup-uv@20cfd1bf945f4377ade1205e4dbc17946fc9a30d # v10.0.1
-      # `make check` installs the harness from GitHub. While that repo is private, git
-      # needs a token that can read it. Nothing is needed once it is public.
-      - name: Let git read the organisation's private repos
-        if: env.ORG_READ_TOKEN != ''
-        run: git config --global url."https://x-access-token:${ORG_READ_TOKEN}@github.com/".insteadOf "https://github.com/"
-      - run: make check
+      - name: Fetch the locked dependencies, the harness among them
+        env:
+          ORG_READ_TOKEN: ${{ secrets.ORG_READ_TOKEN }}
+        run: sh scripts/fetch-dependencies
+      - name: make check
+        env:
+          UV_OFFLINE: "1"
+        run: make check
+
+  # On a pull request: the same check with no token at all. It can only fetch the harness
+  # once that repo is public; until then this job fails at its first step, and says why.
+  check-pull-request:
+    name: make check (pull request, no token)
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@20cfd1bf945f4377ade1205e4dbc17946fc9a30d # v10.0.1
+      - name: Fetch the locked dependencies, the harness among them
+        run: sh scripts/fetch-dependencies
+      - name: make check
+        env:
+          UV_OFFLINE: "1"
+        run: make check
 
   page:
     name: Build the page
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
-    outputs:
-      built: ${{ steps.sources.outputs.present }}
+    environment: org-read
     steps:
       # The model records and the scanner files are submodules, each pinned by this repo.
       # Not recursive: the scanners repo's own submodules are the scanners' code, some of
@@ -52,21 +78,16 @@ jobs:
           persist-credentials: false
           submodules: true
           token: ${{ secrets.ORG_READ_TOKEN || github.token }}
-      - name: See whether the models and scanners submodules are there yet
-        id: sources
-        run: |
-          if [ -e models/.git ] && [ -e scanners/.git ]; then
-            echo "present=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "present=false" >> "$GITHUB_OUTPUT"
-            echo "::warning::The models and scanners submodules haven't been added, so the page wasn't built and nothing will be deployed."
-          fi
       - uses: astral-sh/setup-uv@20cfd1bf945f4377ade1205e4dbc17946fc9a30d # v10.0.1
-        if: steps.sources.outputs.present == 'true'
-      - run: make page
-        if: steps.sources.outputs.present == 'true'
+      - name: Fetch the locked dependencies, the harness among them
+        env:
+          ORG_READ_TOKEN: ${{ secrets.ORG_READ_TOKEN }}
+        run: sh scripts/fetch-dependencies
+      - name: make page
+        env:
+          UV_OFFLINE: "1"
+        run: make page
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
-        if: steps.sources.outputs.present == 'true'
         with:
           name: site
           path: site/
@@ -78,9 +99,7 @@ jobs:
     # Only from main, only after the check and the build, and only once a Space is named
     # in the repository variable HF_SPACE (as organisation/space-name).
     needs: [check, page]
-    if: >-
-      github.event_name == 'push' && github.ref == 'refs/heads/main'
-      && needs.page.outputs.built == 'true' && vars.HF_SPACE != ''
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.HF_SPACE != ''
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -99,3 +118,5 @@ jobs:
           subdirectory: site
           trusted_publishing: true
           delete_removed: true
+          # The hf command-line tool this job runs while it holds the identity token.
+          hf_version: "2.9.0"

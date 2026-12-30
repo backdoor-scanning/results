@@ -1,10 +1,15 @@
 # make check    everything that can be checked without a GPU (specification section 11)
 # make page     build the real page into site/, from records/ and the two submodules
 #
-# The harness owns the formats. It is fetched at a pinned commit; point HARNESS at a
-# checkout to use that instead:  make check HARNESS=../harness
-HARNESS ?= git+https://github.com/backdoor-scanning/harness@3eaa5b497527a8a111f8768c8ffcf7d694d3d24a
+# The harness owns the formats. It is a dependency of this repo, pinned to one commit in
+# pyproject.toml and uv.lock: the page build validates every file with it, and so do the
+# checks below. To repin it, change `rev` in pyproject.toml and run `uv lock`.
+# To try the command-line checks against another harness:  make check HARNESS=../harness
+ifdef HARNESS
 VALIDATE = uvx --from "$(HARNESS)" backdoor-scan validate
+else
+VALIDATE = uv run --locked backdoor-scan validate
+endif
 
 # The folder of result records. Only a test of this Makefile points it anywhere else.
 RECORDS ?= records
@@ -68,5 +73,6 @@ recount: fixture-page
 # a commit the page names. scripts/sources refuses a checkout with uncommitted changes,
 # because the page would then name a commit it wasn't built from.
 page:
-	uv run --locked python -m page.build --records $(RECORDS) --out site \
-		$$(sh scripts/sources "$(MODELS)" "$(SCANNERS)")
+	@sources=$$(sh scripts/sources "$(MODELS)" "$(SCANNERS)") || exit 1; \
+	set -x; \
+	uv run --locked python -m page.build --records $(RECORDS) --out site $$sources

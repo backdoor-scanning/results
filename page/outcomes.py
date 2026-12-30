@@ -118,3 +118,11 @@ def clean_measured(pairs: list[dict]) -> bool:
     If it didn't, its false positives weren't measured, and 0 would be a false claim.
     """
     return any(p["outcome"] in ("false_positive", "true_negative") for p in pairs)
+
+
+def backdoored_measured(pairs: list[dict]) -> bool:
+    """Whether the scanner reached a verdict on at least one backdoored model.
+
+    If it didn't, 0 true positives and 0 false negatives would read as a result.
+    """
+    return any(p["outcome"] in ("true_positive", "false_negative") for p in pairs)

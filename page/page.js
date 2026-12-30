@@ -11,7 +11,8 @@
     var target = id && document.getElementById(id);
     if (!target) return;
     for (var node = target; node; node = node.parentElement) {
-      if (node.tagName === "DETAILS") node.open = true;
+      // Never a block of hidden text: only the reader opens those.
+      if (node.tagName === "DETAILS" && !node.classList.contains("hidden-text")) node.open = true;
     }
     target.scrollIntoView();
   }

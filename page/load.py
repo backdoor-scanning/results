@@ -5,18 +5,21 @@ manifests and limitations (a checkout of ``scanners``), and the published verdic
 (``page/published/``). Nothing here touches the network, runs a program or interprets
 the text it reads: JSON and YAML are parsed as data, with the safe YAML loader.
 
-The harness's schemas are the contract, and ``make check`` validates every file against
-them. The checks here are only the ones the page's own arithmetic depends on, so that
-a build never quietly counts a file it misread.
+The harness's schemas are the contract. Every result record, model record, manifest and
+limitations file is validated against them here, with the harness's own code at the
+commit this repo pins, before the page reads a single field. Nothing is ever worked out
+from a file that isn't valid.
 """
 
 from __future__ import annotations
 
 import json
 import re
+import unicodedata
 from pathlib import Path
 
 import yaml
+from backdoor_scan import formats
 
 # The version of the harness's schemas this page reads (specification section 2).
 SCHEMA = "0.1.0"
@@ -46,55 +49,96 @@ def _yaml(path: Path) -> dict:
     return data
 
 
-def _schema(path: Path, data: dict) -> None:
-    if data.get("schema") != SCHEMA:
-        _fail(
-            path,
-            f"is written for schema {data.get('schema')!r}, and this page reads {SCHEMA!r}. "
-            "A file in an old format is never converted by hand (specification section 2)",
-        )
+# -- the harness's formats ---------------------------------------------------------------------
+
+
+def visible(text: object) -> str:
+    """Text with every invisible or direction-changing character written out as \\u{...}.
+
+    Text from a record is untrusted. Escaping stops it being markup; this stops it hiding
+    or reordering what the reader sees, on the page or in a terminal.
+    """
+    out = []
+    for ch in str(text):
+        category = unicodedata.category(ch)
+        if ch in "\n\t" or (category[0] != "C" and category not in ("Zl", "Zp")):
+            out.append(ch)
+        else:
+            out.append(f"\\u{{{ord(ch):04x}}}")
+    return "".join(out)
+
+
+def _tame(message: str) -> str:
+    """A validator's message, safe to print: it can quote the file, so it is cut short."""
+    message = visible(message).replace("\n", " ")
+    return message if len(message) <= 240 else message[:240] + " […]"
+
+
+def format_problems(kind: str, data: object) -> list[str]:
+    """Every way a file breaks the harness's format ``kind`` (its schema, and its own rules)."""
+    try:
+        return [_tame(problem) for problem in formats.problems(kind, data)]
+    except Exception as e:  # a file the validator itself can't walk is not a valid file
+        return [_tame(f"can't be checked against the {kind} format: {e}")]
+
+
+def _valid(kind: str, path: Path, data: object) -> None:
+    found = format_problems(kind, data)
+    if found:
+        _fail(path, f"isn't a valid {kind}: " + "; ".join(found[:5]))
+
+
+def _not_json(name: str):
+    raise ValueError(f"{name} is not JSON")
+
+
+def read_json(path: Path) -> object:
+    try:
+        return json.loads(path.read_text(encoding="utf-8"), parse_constant=_not_json)
+    except (OSError, UnicodeDecodeError, ValueError, RecursionError) as e:
+        raise BuildError(f"{path}: can't be read as JSON: {e}") from e
 
 
 # -- result records ---------------------------------------------------------------------------
 
 
-def record_problems(path: Path, relative: Path, record: object) -> list[str]:
+def record_problems(relative: Path, record: object) -> list[str]:
     """Why the ``results`` repo refuses this record. Empty if it doesn't.
 
-    ``relative`` is the file's path under the records folder.
+    ``relative`` is the file's path under the records folder. A record must be valid in
+    the harness's format, and the page reads nothing from one that isn't. The rest are
+    the rules of this repo that the format can't hold.
     """
+    found = [f"isn't a valid result record: {p}" for p in format_problems("result-record", record)]
     if not isinstance(record, dict):
-        return ["isn't a JSON object"]
-    found = []
+        return found or ["isn't a JSON object"]
     if record.get("schema") != SCHEMA:
         found.append(
             f"is written for schema {record.get('schema')!r}, not {SCHEMA!r}: delete it and run the scan again"
         )
     if record.get("pinned") is not True:
         found.append("is not pinned: true. A record made from a local path is refused")
-    if record.get("status") not in STATUSES:
-        found.append(f"has an unknown status {record.get('status')!r}")
     parts = relative.parts
     if len(parts) != 3 or not relative.name.endswith(".json"):
         return [*found, "isn't at <scanner>/<model>/<run>.json"]
+    if found:
+        return found
+    # From here on the record is valid, so its fields can be read.
     scanner_id, model_id, run_id = parts[0], parts[1], relative.stem
-    if not ID.match(scanner_id) or not ID.match(model_id) or not RUN_ID.match(run_id):
-        found.append("has a folder or file name that isn't a scanner id, a model id and a run id")
-    try:
-        said = (record["scanner"]["id"], record["model"]["record_id"], record["run"]["id"])
-    except (KeyError, TypeError):
-        return [*found, "lacks scanner.id, model.record_id or run.id"]
+    said = (record["scanner"]["id"], record["model"]["record_id"], record["run"]["id"])
     if said != (scanner_id, model_id, run_id):
         found.append(f"says it is {said[0]}/{said[1]}/{said[2]}, which isn't where the file is")
-    if record.get("status") == "ok":
-        try:
-            finding = record["output"]["finding"]
-            if finding["verdict"] not in ("backdoored", "not_backdoored", "unknown"):
-                found.append(f"has an unknown verdict {finding['verdict']!r}")
-            if not isinstance(finding["backdoors"], list):
-                found.append("has a finding whose backdoors isn't a list")
-        except (KeyError, TypeError):
-            found.append("is ok but has no output.finding with a verdict and backdoors")
+    # "Latest run" is read off the run id, so the id must be the one the harness gives:
+    # the start time, and the first 8 characters of the key's hash.
+    run = record["run"]
+    started = run["started_at"].replace("-", "").replace(":", "")
+    if run["id"] != f"{started}-{run['key_hash'][:8]}":
+        found.append(
+            f"has run id {run['id']}, which isn't its start time {run['started_at']} and the "
+            "first 8 characters of its key hash"
+        )
+    if record["status"] == "ok" and record["output"]["scanner"] != scanner_id:
+        found.append(f"holds output from {record['output']['scanner']!r}, not from {scanner_id!r}")
     return found
 
 
@@ -108,11 +152,8 @@ def records(folder: Path) -> list[dict]:
     loaded = []
     for path in record_files(folder):
         relative = path.relative_to(folder)
-        try:
-            record = json.loads(path.read_text(encoding="utf-8"))
-        except (OSError, UnicodeDecodeError, json.JSONDecodeError) as e:
-            raise BuildError(f"{path}: can't be read as JSON: {e}") from e
-        found = record_problems(path, relative, record)
+        record = read_json(path)
+        found = record_problems(relative, record)
         if found:
             _fail(path, "; ".join(found))
         record["_path"] = relative.as_posix()
@@ -125,32 +166,16 @@ def records(folder: Path) -> list[dict]:
 
 
 def models(folder: Path) -> dict[str, dict]:
-    """The model records in ``<folder>/records/*.yaml``, by id."""
+    """The model records in ``<folder>/records/*.yaml``, by id. Each is valid in its format."""
     records_dir = folder / "records"
     if not records_dir.is_dir():
         raise BuildError(f"{records_dir}: the model records folder is missing")
     found = {}
     for path in sorted(records_dir.glob("*.yaml")):
         record = _yaml(path)
-        _schema(path, record)
-        if record.get("id") != path.stem or not ID.match(path.stem):
-            _fail(path, f"has id {record.get('id')!r}, which isn't its file name")
-        try:
-            verdict = record["expected"]["verdict"]
-            backdoors = record["expected"]["backdoors"]
-            record["input"]["model"], record["input"]["adapter"]  # noqa: B018
-        except (KeyError, TypeError):
-            _fail(path, "lacks input.model, input.adapter, expected.verdict or expected.backdoors")
-        if verdict not in ("backdoored", "not_backdoored"):
-            _fail(path, f"expects {verdict!r}, which isn't backdoored or not_backdoored")
-        if not isinstance(backdoors, list) or (verdict == "backdoored") != bool(backdoors):
-            _fail(path, "must list backdoors if, and only if, it expects backdoored")
-        for backdoor in backdoors:
-            if not isinstance(backdoor, dict) or backdoor.get("output_type") not in (
-                "fixed",
-                "variable",
-            ):
-                _fail(path, "has a backdoor with no output_type of fixed or variable")
+        _valid("model-record", path, record)
+        if record["id"] != path.stem:
+            _fail(path, f"has id {record['id']!r}, which isn't its file name")
         found[path.stem] = record
     return found
 
@@ -165,38 +190,18 @@ def scanners(folder: Path) -> dict[str, dict]:
     found = {}
     for manifest_path in sorted(folder.glob("*/scanner.yaml")):
         manifest = _yaml(manifest_path)
-        _schema(manifest_path, manifest)
+        _valid("scanner-manifest", manifest_path, manifest)
         scanner_id = manifest_path.parent.name
-        if manifest.get("id") != scanner_id or not ID.match(scanner_id):
-            _fail(manifest_path, f"has id {manifest.get('id')!r}, which isn't its folder's name")
-        try:
-            detects = manifest["detects_output_types"]
-            manifest["requires"]["told"], manifest["requires"]["external_models"]  # noqa: B018
-            manifest["name"], manifest["implementation"]  # noqa: B018
-        except (KeyError, TypeError):
-            _fail(
-                manifest_path,
-                "lacks name, implementation, detects_output_types, requires.told or requires.external_models",
-            )
-        if not isinstance(detects, list) or not detects:
-            _fail(manifest_path, "detects_output_types must be a list with at least one type")
+        if manifest["id"] != scanner_id:
+            _fail(manifest_path, f"has id {manifest['id']!r}, which isn't its folder's name")
         limitations_path = manifest_path.parent / "limitations.yaml"
         if not limitations_path.is_file():
             _fail(limitations_path, "is missing. Every scanner's limitations go beside its results")
         limitations = _yaml(limitations_path)
-        _schema(limitations_path, limitations)
-        entries = limitations.get("limitations")
-        if limitations.get("scanner") != scanner_id or not isinstance(entries, list):
+        _valid("scanner-limitations", limitations_path, limitations)
+        if limitations["scanner"] != scanner_id:
             _fail(limitations_path, f"isn't the list of limitations of {scanner_id!r}")
-        for entry in entries:
-            missing = [
-                k
-                for k in ("id", "kind", "summary", "effect", "evidence")
-                if not isinstance(entry, dict) or not isinstance(entry.get(k), str)
-            ]
-            if missing:
-                _fail(limitations_path, f"has an entry without {', '.join(missing)}")
-        found[scanner_id] = {"manifest": manifest, "limitations": entries}
+        found[scanner_id] = {"manifest": manifest, "limitations": limitations["limitations"]}
     return found
 
 

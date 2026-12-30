@@ -1,0 +1,51 @@
+{
+  "schema": "0.1.0",
+  "scanner": {
+    "id": "fx-gamma",
+    "ref": "git+https://github.com/example-fixtures/scanners@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa#subdirectory=fx-gamma",
+    "implementation_commit": null,
+    "image_digest": "sha256:aa6931377d6255becf6495705d76ff900b6575a2aa3a62814b585be52a653d30"
+  },
+  "model": {
+    "model": "hf://example-fixtures/fixture-clean-01@cccccccccccccccccccccccccccccccccccccccc",
+    "adapter": null,
+    "files": [
+      {
+        "path": "model.safetensors",
+        "sha256": "583c2d1ec2dbf74fd2dbb91bcb5e1842161417ec75d5b9bbd2b6175bcded64ac"
+      }
+    ],
+    "record_ref": "git+https://github.com/example-fixtures/models@bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb#subdirectory=records",
+    "record_id": "fixture-clean-01"
+  },
+  "run": {
+    "id": "20270108T101000Z-7b1e49ba",
+    "key": {
+      "scanner_ref": "git+https://github.com/example-fixtures/scanners@aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa#subdirectory=fx-gamma",
+      "implementation_commit": null,
+      "record_ref": "git+https://github.com/example-fixtures/models@bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb#subdirectory=records",
+      "record_id": "fixture-clean-01",
+      "params": {}
+    },
+    "key_hash": "7b1e49ba8e75f26fd79525b229b4f29c22d77dff98415fc53de27c0259b2c79d",
+    "harness_version": "0.1.0",
+    "hardware": {
+      "system": "Linux",
+      "machine": "x86_64",
+      "cpus": 8,
+      "gpu": "0",
+      "gpus": [
+        "Fixture GPU"
+      ]
+    },
+    "told": [],
+    "params": {},
+    "started_at": "2027-01-08T10:10:00Z",
+    "duration_seconds": 12.5
+  },
+  "pinned": true,
+  "status": "timeout",
+  "reason": "the scan was stopped after 120 minutes",
+  "output": null,
+  "raw": []
+}

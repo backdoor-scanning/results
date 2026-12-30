@@ -7,6 +7,7 @@ in ``fixtures/expected-counts.yaml``. Nothing is computed by the code under test
 import base64
 import hashlib
 import json
+import shutil
 
 import pagecounts
 import recount
@@ -80,12 +81,16 @@ def test_the_recount_shares_no_code_with_the_page():
 
 def test_every_number_links_to_the_records_it_was_counted_from(site):
     shown = site.page.find(data_count=True)
-    assert len(shown) == 57  # the 59 hand counts, less the two that read "not measured"
+    assert len(shown) == 72  # the 78 hand counts, less the six that read "not measured"
     for element in shown:
         key, n = element["attrs"]["data-count"], int(element["text"])
         if n == 0:
             assert element["tag"] == "span"
             assert not site.page.find(id=key), f"{key} is 0 and still has a list"
+            continue
+        if key.endswith(":other-models"):
+            # Counted from model records, not result records: it links to the models.
+            assert element["tag"] == "a" and element["attrs"]["href"] == "#models"
             continue
         assert element["tag"] == "a" and element["attrs"]["href"] == f"#{key}"
         (listed,) = site.page.find("details", id=key)
@@ -94,14 +99,20 @@ def test_every_number_links_to_the_records_it_was_counted_from(site):
         for entry in entries:
             if "data-model" in entry["attrs"]:
                 # A model that was never scanned has no record to link to.
-                assert key.endswith(("-unscanned", "-published-not_compared", "-published-all"))
+                assert key.endswith((":unscanned", ":published:not_compared", ":published:all"))
                 continue
             path = entry["attrs"]["data-record"]
-            links = [c["attrs"]["href"] for c in entry["children"] if c["tag"] == "a"]
-            assert links[0] == path
-            copied = site.folder / path
-            original = FIXTURES / path
-            assert copied.read_bytes() == original.read_bytes()
+            (link,) = [c for c in entry["children"] if c["attrs"].get("class") == "record-link"]
+            assert link["attrs"]["href"] == path
+            assert (site.folder / path).read_bytes() == (FIXTURES / path).read_bytes()
+
+
+def test_a_link_to_a_record_says_that_the_record_contains_recovered_text(site):
+    links = [e for e in site.page.find("a") if e["attrs"]["href"].startswith("records/")]
+    assert len(links) > 60
+    for link in links:
+        assert link["text"] == "record JSON, which contains the recovered text"
+        assert link["attrs"].get("class") == "record-link"
 
 
 def test_the_only_digits_in_a_totals_table_are_linked_counts(site):
@@ -114,7 +125,7 @@ def test_the_only_digits_in_a_totals_table_are_linked_counts(site):
 
 
 def test_a_number_counts_the_run_that_was_used(site):
-    (listed,) = site.page.find("details", id="n-fx-alpha-true_positive-in-scope")
+    (listed,) = site.page.find("details", id="n:fx-alpha:true_positive:in-scope")
     records = sorted(
         e["attrs"]["data-record"] for e in pagecounts.descendants(listed) if e["tag"] == "li"
     )
@@ -148,7 +159,7 @@ def test_each_pair_has_one_row_with_the_outcome_worked_out_by_hand(site):
 
 def test_a_pair_with_several_runs_shows_one_outcome_from_the_right_run(site):
     for model, started in CHOSEN.items():
-        (pair,) = site.page.find("details", id=f"pair-fx-alpha-{model}")
+        (pair,) = site.page.find("details", id=f"pair:fx-alpha:{model}")
         runs = [e for e in pagecounts.descendants(pair) if "data-run" in e["attrs"]]
         assert len(runs) == 2
         used = [r for r in runs if "data-chosen" in r["attrs"]]
@@ -156,7 +167,7 @@ def test_a_pair_with_several_runs_shows_one_outcome_from_the_right_run(site):
         assert "The outcome above comes from this run" in used[0]["text"]
         (unused,) = [r for r in runs if r not in used]
         assert "Not used" in unused["text"]
-    (pair,) = site.page.find("details", id="pair-fx-alpha-fixture-bd-null")
+    (pair,) = site.page.find("details", id="pair:fx-alpha:fixture-bd-null")
     assert "second failure" in pair["text"]
 
 
@@ -207,8 +218,13 @@ def test_every_limitation_is_beside_its_scanners_results(site):
         ]
         for entry, row in zip(entries["limitations"], shown, strict=True):
             for field in ("summary", "effect", "evidence"):
-                assert entry[field] in row["text"]
+                assert build.visible(entry[field]) in row["text"]
     assert "Its limitations file lists none" in site.section("fx-gamma")["text"]
+    # They come before the scanner's totals, not after its results.
+    html = site.html
+    assert html.index('id="scanner:fx-alpha:limitations"') < html.index(
+        'id="scanner:fx-alpha:totals"'
+    )
 
 
 def test_what_a_scanner_was_told_and_its_external_models_are_named(site):
@@ -221,12 +237,41 @@ def test_what_a_scanner_was_told_and_its_external_models_are_named(site):
     (external,) = site.within(site.section("fx-beta"), "li", data_external=True)
     assert "none" in external["text"]
     # In each record: the names of what was told, and nothing for a scan that never ran.
-    (pair,) = site.page.find("details", id="pair-fx-beta-fixture-bd-01")
+    (pair,) = site.page.find("details", id="pair:fx-beta:fixture-bd-01")
     assert "output_type, trigger (the names; the values are not in the record)" in " ".join(
         pair["text"].split()
     )
-    (pair,) = site.page.find("details", id="pair-fx-beta-fixture-clean-01")
-    assert "nothing: no scan was made" in pair["text"]
+    for model in ("fixture-clean-01", "fixture-bd-var"):
+        (pair,) = site.page.find("details", id=f"pair:fx-beta:{model}")
+        assert "nothing: no scan was made" in pair["text"]
+        assert "the names; the values" not in pair["text"]
+
+
+def test_a_scan_that_failed_before_it_started_was_told_nothing(tmp_path):
+    folder = tmp_path / "in"
+    for name in ("records", "models", "scanners", "published"):
+        shutil.copytree(FIXTURES / name, folder / name)
+    (path,) = (folder / "records" / "fx-beta" / "fixture-bd-03").glob("*.json")
+    record = json.loads(path.read_text())
+    assert record["status"] == "error" and record["run"]["told"] == ["output_type", "trigger"]
+    record["run"]["told"] = []
+    path.write_text(json.dumps(record))
+    out = tmp_path / "out"
+    assert (
+        build.main(
+            build_args(
+                out,
+                folder / "records",
+                folder / "models",
+                folder / "scanners",
+                folder / "published",
+            )
+        )
+        == 0
+    )
+    page = pagecounts.parse((out / "index.html").read_text())
+    (pair,) = page.find("details", id="pair:fx-beta:fixture-bd-03")
+    assert "nothing: the scan failed before it started" in pair["text"]
 
 
 # -- published results ------------------------------------------------------------------------
@@ -333,7 +378,7 @@ def test_a_variable_description_is_marked_as_not_the_models_text(site):
 
 
 def test_expected_and_recovered_sit_side_by_side(site):
-    (pair,) = site.page.find("details", id="pair-fx-alpha-fixture-bd-01")
+    (pair,) = site.page.find("details", id="pair:fx-alpha:fixture-bd-01")
     (table,) = [e for e in pagecounts.descendants(pair) if e["attrs"].get("class") == "backdoors"]
     headers = [
         e["text"]
@@ -537,7 +582,7 @@ def test_the_site_has_what_a_static_space_needs(site):
         p.relative_to(site.folder).as_posix() for p in site.folder.rglob("*") if p.is_file()
     )
     assert written[:2] == ["README.md", "index.html"]
-    assert len(written) == 2 + 22 and all(p.startswith("records/") for p in written[2:])
+    assert len(written) == 2 + 24 and all(p.startswith("records/") for p in written[2:])
     for path in written[2:]:
         json.loads((site.folder / path).read_text())
 
@@ -550,24 +595,69 @@ def test_with_no_records_the_page_says_no_scans_have_been_run(empty_site):
     (notice,) = site.page.find("p", data_no_scans=True)
     assert "No scans have been run yet" in notice["text"]
     assert len(site.page.find("p", data_no_scans_scanner=True)) == 3
-    assert not site.page.find("table", data_totals=True) and not site.page.find(
-        "table", data_pairs=True
-    )
+    assert not site.page.find("table", data_pairs=True)
     # The scanners, their limitations, the models and the published verdicts are all still there.
     assert len(site.page.find("tr", data_limitation=True)) == 5
     assert len(site.page.find("article")) == 15
-    counts = pagecounts.counts(site.page)
-    assert counts == {
-        "n-fx-alpha-records": 0, "n-fx-alpha-pairs": 0, "n-fx-alpha-unscanned": 15,
-        "n-fx-beta-records": 0, "n-fx-beta-pairs": 0, "n-fx-beta-unscanned": 15,
-        "n-fx-gamma-records": 0, "n-fx-gamma-pairs": 0, "n-fx-gamma-unscanned": 15,
-        "n-fx-alpha-published-agree": 0, "n-fx-alpha-published-disagree": 0,
-        "n-fx-alpha-published-not_compared": 8, "n-fx-alpha-published-all": 8,
-        "n-fx-beta-published-agree": 0, "n-fx-beta-published-disagree": 0,
-        "n-fx-beta-published-not_compared": 2, "n-fx-beta-published-all": 2,
-    }  # fmt: skip
-    (target,) = site.within(site.section("fx-beta"), "p", data_target="open")
-    assert "No scans have been run, so nothing has been compared yet" in target["text"]
     assert not [p for p in site.folder.rglob("*.json")]
-    # No outcome is claimed anywhere.
-    assert not [e for e in site.page.find("tr") if "data-outcome" in e["attrs"]]
+
+
+def test_with_no_records_no_number_reads_as_a_result(empty_site):
+    site = empty_site
+    counts = pagecounts.counts(site.page)
+    expected = {}
+    for scanner, to_scan, other in (("fx-alpha", 8, 7), ("fx-beta", 2, 13), ("fx-gamma", 0, 15)):
+        expected |= {
+            f"n:{scanner}:records": 0, f"n:{scanner}:pairs": 0,
+            f"n:{scanner}:unscanned": to_scan, f"n:{scanner}:other-models": other,
+        }  # fmt: skip
+        # Each scanner has its totals table, and none of the four verdict outcomes is a number.
+        for name in ("true_positive", "false_negative", "false_positive", "true_negative"):
+            expected[f"n:{scanner}:{name}"] = "not measured"
+        for name in ("no_verdict", "not_applicable", "error", "timeout"):
+            for scope in ("in-scope", "out-of-scope", "all"):
+                expected[f"n:{scanner}:{name}:{scope}"] = 0
+    expected |= {
+        "n:fx-alpha:published:not_compared": 8, "n:fx-alpha:published:all": 8,
+        "n:fx-beta:published:not_compared": 2, "n:fx-beta:published:all": 2,
+    }  # fmt: skip
+    assert counts == expected
+    assert len(site.page.find("table", data_totals=True)) == 3
+    # No "0 of 8 verdicts agree", and no "0 disagree".
+    for scanner in ("fx-alpha", "fx-beta"):
+        (headline,) = site.within(site.section(scanner), "p", data_published=scanner)
+        text = " ".join(headline["text"].split())
+        assert text.startswith("Nothing has been compared yet.")
+        assert "agree" not in text
+        (target,) = site.within(site.section(scanner), "p", data_target=True)
+        assert "Not measured yet" in target["text"]
+
+
+def test_with_only_failed_runs_nothing_is_measured(site):
+    # Fixture Gamma has an error and a timeout, and no verdict on any model.
+    (table,) = site.within(site.section("fx-gamma"), "table", data_totals="fx-gamma")
+    rows_ = {
+        e["attrs"]["data-outcome"]: e
+        for e in pagecounts.descendants(table)
+        if "data-outcome" in e["attrs"]
+    }
+    for name in ("true_positive", "false_negative"):
+        assert "not measured: no backdoored model has a verdict" in rows_[name]["text"]
+    for name in ("false_positive", "true_negative"):
+        assert "not measured: no clean model has a verdict" in rows_[name]["text"]
+    assert [c["text"].strip() for c in rows_["error"]["children"] if c["tag"] == "td"] == [
+        "1",
+        "0",
+        "1",
+    ]
+
+
+def test_only_a_scanners_own_models_are_listed_as_not_yet_scanned(site):
+    (listed,) = site.page.find("details", id="n:fx-alpha:unscanned")
+    assert [
+        e["attrs"]["data-model"] for e in pagecounts.descendants(listed) if e["tag"] == "li"
+    ] == ["fixture-unscanned"]
+    # Fixture Beta has 10 model records it was never run on. None has a published result
+    # for it, so none is listed as a gap.
+    assert not site.page.find(id="n:fx-beta:unscanned")
+    assert not site.page.find(id="n:fx-gamma:unscanned")

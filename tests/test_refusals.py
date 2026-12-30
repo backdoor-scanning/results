@@ -54,7 +54,7 @@ def test_a_record_that_is_not_pinned_is_refused_by_the_build(tmp_path, capsys):
 
 def test_the_check_passes_good_records_and_an_empty_folder(tmp_path, capsys):
     assert check_records.main([str(FIXTURES / "records")]) == 0
-    assert "22 result records" in capsys.readouterr().out
+    assert "24 result records" in capsys.readouterr().out
     (tmp_path / "README.md").write_text("not a record")
     assert check_records.main([str(tmp_path)]) == 0
     assert "no result records yet" in capsys.readouterr().out
@@ -69,7 +69,7 @@ def looks_like_a_fixture(relative):
 def test_nothing_under_records_is_a_fixture():
     """No example may be presentable as a real result."""
     fixtures = [p.relative_to(FIXTURES / "records") for p in (FIXTURES / "records").rglob("*.json")]
-    assert len(fixtures) == 22 and all(looks_like_a_fixture(p) for p in fixtures)
+    assert len(fixtures) == 24 and all(looks_like_a_fixture(p) for p in fixtures)
     real = [p.relative_to(REPO / "records") for p in (REPO / "records").rglob("*") if p.is_file()]
     assert real, "records/ holds at least its README"
     assert not [p for p in real if looks_like_a_fixture(p)]
@@ -85,9 +85,12 @@ def test_nothing_under_records_is_a_fixture():
         (lambda r: r.update(pinned="true"), "not pinned"),
         (lambda r: r["model"].update(record_id="fixture-bd-01"), "isn't where the file is"),
         (lambda r: r["scanner"].update(id="fx-beta"), "isn't where the file is"),
-        (lambda r: r.update(status="passed"), "unknown status"),
-        (lambda r: r["output"]["finding"].update(verdict="clean"), "unknown verdict"),
-        (lambda r: r.update(output=None), "no output.finding"),
+        (lambda r: r.update(status="passed"), "status: 'passed' is not one of"),
+        (
+            lambda r: r["output"]["finding"].update(verdict="clean"),
+            "isn't a valid result record: output",
+        ),
+        (lambda r: r.update(output=None), "isn't a valid result record: output"),
     ],
 )
 def test_a_record_the_page_cannot_stand_on_is_refused(tmp_path, capsys, change, said):
@@ -147,7 +150,14 @@ def test_a_malformed_backdoor_stops_the_build(tmp_path, capsys):
         path, lambda r: r["output"]["finding"]["backdoors"][0].update(trigger={"fixed": ["a"]})
     )
     assert build.main(args_for(folder, tmp_path / "out")) == 1
-    assert "a trigger or output must be" in capsys.readouterr().err
+    err = capsys.readouterr().err
+    assert "isn't a valid result record: output" in err
+    # The message quotes the record, which holds hostile text: it is cut short and made visible.
+    assert "\x1b" not in err and "\u202e" not in err and len(err) < 1500
+    with pytest.raises(load.BuildError, match="a trigger or output must be"):
+        build.behaviour({"fixed": ["a"]}, "somewhere")
+    with pytest.raises(load.BuildError, match="a trigger or output must be"):
+        build.behaviour({"fixed": "a", "variable": "b"}, "somewhere")
 
 
 # -- published-results files ------------------------------------------------------------------

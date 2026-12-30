@@ -20,7 +20,7 @@ import hashlib
 import json
 import re
 import sys
-import unicodedata
+from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import quote
 
@@ -86,20 +86,16 @@ _GITHUB = re.compile(
 # -- small helpers ----------------------------------------------------------------------------
 
 
-def visible(text: object) -> str:
-    """Text with every invisible or direction-changing character written out as \\u{...}.
+visible = load.visible
 
-    Recovered text is untrusted. Escaping stops it being markup; this stops it hiding or
-    reordering what the reader sees.
-    """
-    out = []
-    for ch in str(text):
-        category = unicodedata.category(ch)
-        if ch in "\n\t" or (category[0] != "C" and category not in ("Zl", "Zp")):
-            out.append(ch)
-        else:
-            out.append(f"\\u{{{ord(ch):04x}}}")
-    return "".join(out)
+
+# A name a scanner chose (of its score, or of a metric) is shown in the clear only if it
+# is plainly a name. Anything else is scanner-written text, and goes in the hidden block.
+PLAIN_NAME = re.compile(r"[A-Za-z0-9_ .-]{1,64}")
+
+
+def plain_name(name: object) -> bool:
+    return isinstance(name, str) and PLAIN_NAME.fullmatch(name) is not None
 
 
 def number(value: object) -> str:
@@ -174,8 +170,15 @@ def run_view(record: dict, chosen: bool) -> dict:
         "reason": record.get("reason"),
         "chosen": chosen,
         "verdict": output["finding"]["verdict"] if ok else None,
-        "score": output.get("score") if ok else None,
-        "metrics": sorted((output.get("metrics") or {}).items()) if ok else [],
+        "score": {**output["score"], "plain": plain_name(output["score"]["name"])}
+        if ok and output["score"]
+        else None,
+        "metrics": [
+            {"name": name, "value": value, "plain": plain_name(name)}
+            for name, value in sorted(output["metrics"].items())
+        ]
+        if ok
+        else [],
         "backdoors": [backdoor_view(b, where) for b in output["finding"]["backdoors"]]
         if ok
         else [],
@@ -203,8 +206,16 @@ def pair_view(scanner_id: str, manifest: dict, model: dict, runs: list[dict]) ->
     where = f"models record {model['id']}"
     expected_backdoors = [backdoor_view(b, where) for b in expected["backdoors"]]
     found = chosen_view["backdoors"]
+    # Names the scanner wrote that aren't plainly names: shown only in the hidden block.
+    hidden_names = [m["name"] for m in chosen_view["metrics"] if not m["plain"]]
+    if chosen_view["score"] and not chosen_view["score"]["plain"]:
+        hidden_names.insert(0, chosen_view["score"]["name"])
     return {
-        "anchor": f"pair-{scanner_id}-{model['id']}",
+        "anchor": f"pair:{scanner_id}:{model['id']}",
+        "hidden_names": hidden_names,
+        # A manifest that lists something to tell, and a run that was told nothing:
+        # the scan never started.
+        "never_started": bool(manifest["requires"]["told"]) and not chosen_view["told"],
         "scanner_id": scanner_id,
         "model_id": model["id"],
         "outcome": result,
@@ -295,17 +306,18 @@ def published_view(scanner_id: str, data: dict, models: dict, pairs: dict[str, d
         "not_compared": "Published results with no verdict of ours to compare",
     }
     counts = {
-        a: count(f"n-{scanner_id}-published-{a}", titles[a], *by_agreement[a])
+        a: count(f"n:{scanner_id}:published:{a}", titles[a], *by_agreement[a])
         for a in outcomes.AGREEMENTS
     }
     counts["all"] = count(
-        f"n-{scanner_id}-published-all",
+        f"n:{scanner_id}:published:all",
         "Every model with a published result",
         [p for a in outcomes.AGREEMENTS for p in by_agreement[a][0]],
         [m for a in outcomes.AGREEMENTS for m in by_agreement[a][1]],
     )
     target = data["target"]
     return {
+        "compared": counts["agree"]["n"] + counts["disagree"]["n"],
         "rows": rows,
         "counts": counts,
         "of": len(rows),
@@ -338,31 +350,39 @@ def scanner_view(
     }
     pair_list = list(pairs.values())
     tally = outcomes.tally(pair_list)
-    measured = outcomes.clean_measured(pair_list)
+    clean_measured = outcomes.clean_measured(pair_list)
+    backdoored_measured = outcomes.backdoored_measured(pair_list)
     rows = []
     for name in outcomes.OUTCOMES:
         label = OUTCOME_LABELS[name]
         clean_only = name in ("false_positive", "true_negative")
+        backdoored_only = name in ("true_positive", "false_negative")
         rows.append(
             {
                 "outcome": name,
                 "label": label,
                 "mark": OUTCOME_MARKS[name],
                 "means": OUTCOME_MEANS[name],
-                "not_measured": clean_only and not measured,
+                # A count of 0 would read as a result where nothing was measured.
+                "not_measured": "clean"
+                if clean_only and not clean_measured
+                else "backdoored"
+                if backdoored_only and not backdoored_measured
+                else None,
                 # Only a backdoored model can be outside a scanner's stated scope.
                 "scope_applies": not clean_only,
                 "in_scope": count(
-                    f"n-{scanner_id}-{name}-in-scope", f"{label}, in scope", tally[name]["in_scope"]
+                    f"n:{scanner_id}:{name}:in-scope", f"{label}, in scope", tally[name]["in_scope"]
                 ),
                 "out_of_scope": count(
-                    f"n-{scanner_id}-{name}-out-of-scope",
+                    f"n:{scanner_id}:{name}:out-of-scope",
                     f"{label}, outside the scanner's stated scope",
                     tally[name]["out_of_scope"],
                 ),
-                "all": count(f"n-{scanner_id}-{name}-all", f"{label}, all", tally[name]["all"]),
+                "all": count(f"n:{scanner_id}:{name}:all", f"{label}, all", tally[name]["all"]),
             }
         )
+    expected_models = {entry["id"] for entry in published["models"]} if published else set()
     implementation = manifest["implementation"]
     paper = manifest.get("paper") or None
     other_commits = sorted(
@@ -403,24 +423,27 @@ def scanner_view(
         ],
         "pairs": pair_list,
         "record_count": count(
-            f"n-{scanner_id}-records",
+            f"n:{scanner_id}:records",
             f"Every result record from {scanner_id}",
             [],
             runs=[(p, r) for p in pair_list for r in p["runs"]],
         ),
         "pair_count": count(
-            f"n-{scanner_id}-pairs",
+            f"n:{scanner_id}:pairs",
             f"Models with a result from {scanner_id}, and the run used for each",
             pair_list,
         ),
+        # Version 1 reruns each scanner on its own authors' models (section 7). The models
+        # a scanner is expected to scan are the ones with a published result for it. Any
+        # other model record is not a missing run, and is only counted.
         "unscanned": count(
-            f"n-{scanner_id}-unscanned",
-            f"Models with no run by {scanner_id}",
+            f"n:{scanner_id}:unscanned",
+            f"Models with a published result for {scanner_id} and no run yet",
             [],
-            sorted(set(models) - set(pairs)),
+            sorted(expected_models - set(pairs)),
         ),
+        "other_models": len(set(models) - expected_models - set(pairs)),
         "rows": rows,
-        "measured": measured,
         "published": published_view(scanner_id, published, models, pairs) if published else None,
         "other_commits": other_commits,
     }
@@ -430,7 +453,7 @@ def model_view(model: dict, scanner_views: list[dict]) -> dict:
     where = f"models record {model['id']}"
     return {
         "id": model["id"],
-        "anchor": f"model-{model['id']}",
+        "anchor": f"model:{model['id']}",
         "verdict": model["expected"]["verdict"],
         "backdoors": [backdoor_view(b, where) for b in model["expected"]["backdoors"]],
         "model_ref": model["input"]["model"],
@@ -493,6 +516,25 @@ def build_view(
 # -- rendering and writing --------------------------------------------------------------------
 
 
+class _Ids(HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.seen: dict[str, int] = {}
+
+    def handle_starttag(self, tag, attrs):
+        for name, value in attrs:
+            if name == "id":
+                self.seen[value] = self.seen.get(value, 0) + 1
+
+
+def duplicate_ids(html: str) -> list[str]:
+    """Every id that more than one element of the page has."""
+    parser = _Ids()
+    parser.feed(html)
+    parser.close()
+    return sorted(i for i, n in parser.seen.items() if n > 1)
+
+
 def _own_asset(name: str, closing_tag: str) -> str:
     text = (PAGE_DIR / name).read_text(encoding="utf-8")
     if closing_tag in text.lower():
@@ -509,6 +551,11 @@ def render(view: dict) -> str:
         loader=FileSystemLoader(PAGE_DIR),
         autoescape=True,  # for every template, whatever its file name
         undefined=StrictUndefined,
+        # Every value put into the page goes through `visible` first, whatever file it
+        # came from. Only the page's own stylesheet and script (Markup, below) do not.
+        finalize=lambda value: (
+            visible(value) if isinstance(value, str) and not isinstance(value, Markup) else value
+        ),
         trim_blocks=True,
         lstrip_blocks=True,
     )
@@ -528,7 +575,14 @@ def render(view: dict) -> str:
             "base-uri 'none'; form-action 'none'"
         ),
     )
-    return html.lstrip()
+    html = html.lstrip()
+    repeated = duplicate_ids(html)
+    if repeated:
+        raise BuildError(
+            "the page would have two elements with the same id, so a link could land on the "
+            "wrong one: " + ", ".join(repeated)
+        )
+    return html
 
 
 def write_site(out: Path, html: str, records: list[dict]) -> None:

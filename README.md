@@ -7,6 +7,17 @@ one static page built from them. The specification is
 
 **No scan has been run yet, so there are no records.** The page builds, and says so.
 
+```sh
+git clone https://github.com/backdoor-scanning/results.git
+cd results
+git submodule update --init
+make check
+make page
+```
+
+Clone as above; do not use `--recurse-submodules`, which would also fetch the scanners'
+own code (some of it unlicensed), and the page needs none of it.
+
 ```
 records/<scanner>/<model>/<run>.json   one result record per run, as the harness wrote it
 page/                                  the script and template that build the page
@@ -22,17 +33,19 @@ tests/                                 fixtures (made-up ids), tests, and the re
 
 ```sh
 make check                      # needs uv and git
-make check HARNESS=../harness   # with a checkout of the harness instead of fetching it
+make check HARNESS=../harness   # the command-line checks with another harness
 ```
 
-`make check` needs no GPU, no Docker and neither submodule. It fetches the harness, which
-owns every format, at the commit pinned in the `Makefile`. While the harness repo is
-private, git must be able to read it (for example with `gh auth setup-git`).
+`make check` needs no GPU and no Docker. The harness owns every format. It is a
+dependency of this repo, pinned to one commit in `pyproject.toml` and `uv.lock`, and uv
+fetches it on first use. While the harness repo is private, git must be able to read it
+(for example with `gh auth setup-git`). To move to a newer harness, change `rev` in
+`pyproject.toml` and run `uv lock`.
 
 ## Building the page
 
 ```sh
-git submodule update --init     # not --recursive: the scanners' own code isn't needed
+git submodule update --init
 make page                       # writes site/
 make fixture-page               # the same page from the test fixtures, in build/fixture-site/
 ```
@@ -43,14 +56,20 @@ each number to the records it was counted from), and the Space's `README.md`. Op
 
 The build reads the result records, the model records in `models/` and the scanner
 manifests and limitations in `scanners/`, each at the commit this repo pins, and
-`page/published/`. It uses no network. To take newer model records or limitations, move
+`page/published/`. It validates each of them with the harness's own code first, and
+refuses to build from a file that isn't valid. It uses no network. If either submodule
+is missing or has uncommitted changes, `make page` stops and says so. To take newer model records or limitations, move
 the submodule to the new commit and commit that here.
 
 ## Adding results
 
 Copy a run's records from the harness's `output_dir/records/` into `records/`, run
 `make check`, and open a pull request. A record with `pinned: false` (made from a local
-path) is refused. Records are never edited.
+path) is refused, and so is one that isn't valid in the harness's format. Records are
+never edited.
+
+Each scanner's section lists the models with a published result for it
+(`page/published/<scanner>.yaml`), and any other model it has a record for.
 
 ## Deploying
 
@@ -72,11 +91,17 @@ Nothing is deployed until a person has done all of this:
 3. **In this GitHub repo, under Settings, Variables,** add the repository variable
    `HF_SPACE` with the Space's name as `organisation/space-name`. The deploy job is
    skipped while it is unset.
-4. **Add the two submodules** (see `DECISIONS.md`), so that the page can be built.
-5. **While `harness`, `models` or `scanners` is private,** add a repository secret
-   `ORG_READ_TOKEN`: a fine-grained GitHub token that can read the contents of those
-   repos and nothing else. It is a GitHub token, not a Hugging Face one, and it isn't
-   needed once the repos are public.
+4. **While `harness`, `models` or `scanners` is private,** create a GitHub environment
+   named `org-read` in this repo (Settings, Environments), limit its deployment branches
+   to `main`, and add to it the secret `ORG_READ_TOKEN`: a fine-grained GitHub token that
+   can read the contents of those three repos and nothing else. It is a GitHub token, not
+   a Hugging Face one. Make it an environment secret, not a repository secret, so that
+   no other branch can read it. It isn't needed once the repos are public.
+
+Until step 4 is done the check and page jobs fail when they fetch, and say why. A pull
+request is checked with no token at all, which only works once the harness is public.
+The workflow tells `hub-sync` which version of the `hf` tool to use; bump `hf_version`
+there by hand.
 
 The deploy job has never run: there is no Space yet.
 

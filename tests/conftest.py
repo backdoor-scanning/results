@@ -36,7 +36,7 @@ class Site:
         self.page = pagecounts.parse(self.html)
 
     def section(self, scanner_id):
-        (found,) = self.page.find("section", id=f"scanner-{scanner_id}")
+        (found,) = self.page.find("section", id=f"scanner:{scanner_id}")
         return found
 
     def within(self, element, tag=None, **attrs):

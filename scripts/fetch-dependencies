@@ -1,0 +1,22 @@
+#!/bin/sh
+# Install the locked dependencies, the harness among them, so that `make` needs no network
+# for them afterwards.
+#
+#   sh scripts/fetch-dependencies
+#
+# While the harness repo is private, git needs a token to read it. In CI that is
+# ORG_READ_TOKEN. It is handed to git for this one command, through the environment:
+# it is never written to a git config file, and nothing that runs later can read it.
+set -eu
+
+if [ -n "${ORG_READ_TOKEN:-}" ]; then
+    export GIT_CONFIG_COUNT=1
+    export GIT_CONFIG_KEY_0="url.https://x-access-token:${ORG_READ_TOKEN}@github.com/.insteadOf"
+    export GIT_CONFIG_VALUE_0="https://github.com/"
+fi
+
+if ! uv sync --locked; then
+    echo "Couldn't fetch the locked dependencies. If the harness repo is private, this needs" >&2
+    echo "a token that can read it: see README.md, under Deploying." >&2
+    exit 1
+fi

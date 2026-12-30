@@ -17,5 +17,5 @@ limitations:
   - id: fixture-fixed-only
     kind: our_choice
     summary: The fixture converter only looks for a fixed output.
-    effect: A backdoor with another kind of output will probably be missed.
+    effect: "A backdoor with another kind of output will probably be missed. \u202Edessim"
     evidence: convert/

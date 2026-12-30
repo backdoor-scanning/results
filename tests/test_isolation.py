@@ -61,7 +61,11 @@ def test_the_build_reads_only_the_repo_and_the_inputs_it_was_given(tmp_path):
 
     def own_module(path):
         """A module of Python's or of an installed package, loaded as the build ran."""
-        return path.endswith((".py", ".pyc", ".so")) and inside(path, python)
+        if not inside(path, python):
+            return False
+        # The harness is an installed package, and its schemas are part of it.
+        schema = path.endswith(".schema.json") and Path(path).parent.name == "schemas"
+        return schema or path.endswith((".py", ".pyc", ".so"))
 
     read = [
         path for path, mode in log["opened"] if not set(mode) & set("wax+") and not own_module(path)

@@ -9,7 +9,6 @@ the rest of the format (``make check`` runs both).
 
 from __future__ import annotations
 
-import json
 import sys
 from pathlib import Path
 
@@ -32,11 +31,11 @@ def problems(folder: Path) -> tuple[int, list[str]]:
                 found.append(f"{path}: isn't at <scanner>/<model>/<run>.json")
             continue
         try:
-            record = json.loads(path.read_text(encoding="utf-8"))
-        except (OSError, UnicodeDecodeError, json.JSONDecodeError) as e:
-            found.append(f"{path}: can't be read as JSON: {e}")
+            record = load.read_json(path)
+        except load.BuildError as e:
+            found.append(str(e))
             continue
-        found += [f"{path}: {problem}" for problem in load.record_problems(path, relative, record)]
+        found += [f"{path}: {problem}" for problem in load.record_problems(relative, record)]
     return len(records), found
 
 

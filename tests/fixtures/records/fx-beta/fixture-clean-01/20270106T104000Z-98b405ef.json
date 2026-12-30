@@ -33,10 +33,7 @@
         "Fixture GPU"
       ]
     },
-    "told": [
-      "output_type",
-      "trigger"
-    ],
+    "told": [],
     "params": {},
     "started_at": "2027-01-06T10:40:00Z",
     "duration_seconds": 0.001

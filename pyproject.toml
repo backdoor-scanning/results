@@ -6,6 +6,7 @@ readme = "README.md"
 requires-python = ">=3.11"
 license = "Apache-2.0"
 dependencies = [
+    "backdoor-scan",
     "jinja2>=3.1",
     "pyyaml>=6",
 ]
@@ -16,12 +17,17 @@ dev = ["pytest>=8", "ruff>=0.6"]
 [tool.uv]
 package = false
 
+[tool.uv.sources]
+backdoor-scan = { git = "https://github.com/backdoor-scanning/harness", rev = "a95b24236369b6e47baae4cd40ef94bdf0f6af5d" }
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]
 
 [tool.ruff]
 line-length = 100
+# The submodules are other repos, with their own rules. Nothing here may change them.
+extend-exclude = ["models", "scanners"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP"]
