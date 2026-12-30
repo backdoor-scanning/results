@@ -6,6 +6,9 @@
 HARNESS ?= git+https://github.com/backdoor-scanning/harness@3eaa5b497527a8a111f8768c8ffcf7d694d3d24a
 VALIDATE = uvx --from "$(HARNESS)" backdoor-scan validate
 
+# The folder of result records. Only a test of this Makefile points it anywhere else.
+RECORDS ?= records
+
 # Checkouts of the models and scanners repos: submodules of this repo, pinned by it.
 MODELS ?= models
 SCANNERS ?= scanners
@@ -27,11 +30,11 @@ lint:
 # Every record under records/: where it says it is, pinned: true, and valid against the
 # harness's schema. Passes when there are none yet.
 records:
-	uv run --locked python -m page.check_records records
-	@if [ -n "$$(find records -name '*.json' -print -quit)" ]; then \
-		find records -name '*.json' -print0 | xargs -0 $(VALIDATE) result-record; \
+	uv run --locked python -m page.check_records $(RECORDS)
+	@if [ -n "$$(find $(RECORDS) -name '*.json' -print -quit)" ]; then \
+		find $(RECORDS) -name '*.json' -print0 | xargs -0 $(VALIDATE) result-record; \
 	else \
-		echo "records: nothing to validate against the schema"; \
+		echo "$(RECORDS): nothing to validate against the schema"; \
 	fi
 
 # The fixtures are held to the same formats as real files, so that the page is tested
@@ -65,5 +68,5 @@ recount: fixture-page
 # a commit the page names. scripts/sources refuses a checkout with uncommitted changes,
 # because the page would then name a commit it wasn't built from.
 page:
-	uv run --locked python -m page.build --records records --out site \
+	uv run --locked python -m page.build --records $(RECORDS) --out site \
 		$$(sh scripts/sources "$(MODELS)" "$(SCANNERS)")
