@@ -1,0 +1,34 @@
+#!/bin/sh
+# Print the build arguments that say where the model records and the scanner files are,
+# and which commit of each the page must name.
+#
+#   sh scripts/sources <models checkout> <scanners checkout>
+#
+# The build itself never runs git. This does, so that the commit on the page is the commit
+# the files really came from: a checkout with uncommitted changes is refused.
+set -eu
+
+here=$(git rev-parse --show-toplevel)
+
+commit_of() {
+    if ! top=$(git -C "$1" rev-parse --show-toplevel 2>/dev/null) || [ "$top" = "$here" ]; then
+        echo "$1 isn't a checkout of its own. Run: git submodule update --init   (not --recursive)" >&2
+        exit 1
+    fi
+    if [ -n "$(git -C "$1" status --porcelain)" ]; then
+        echo "$1 has uncommitted changes, so no commit names what the page would be built from" >&2
+        exit 1
+    fi
+    git -C "$1" rev-parse HEAD
+}
+
+models_commit=$(commit_of "$1")
+scanners_commit=$(commit_of "$2")
+printf -- '--models %s --models-commit %s --scanners %s --scanners-commit %s' \
+    "$1" "$models_commit" "$2" "$scanners_commit"
+
+# This repo's own commit is named only if the page is built from exactly that commit.
+if [ -z "$(git status --porcelain)" ]; then
+    printf -- ' --results-commit %s' "$(git rev-parse HEAD)"
+fi
+echo
