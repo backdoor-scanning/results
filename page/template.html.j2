@@ -1,0 +1,481 @@
+{#
+  The one results page (specification section 6).
+
+  Autoescaping is on for this template and must stay on: never add the `safe` filter.
+  Text that came out of a model goes through `visible` and into a <pre class="model-text">
+  inside a closed <details>, so the reader sees it only by asking.
+#}
+{% macro num(c) -%}
+{% if c.n %}<a class="num" href="#{{ c.anchor }}" data-count="{{ c.anchor }}">{{ c.n }}</a>{% else %}<span class="num" data-count="{{ c.anchor }}">0</span>{% endif %}
+{%- endmacro %}
+
+{% macro count_list(c) %}
+{% if c.n %}
+<details class="count-list" id="{{ c.anchor }}">
+  <summary>{{ c.title }}</summary>
+  <ul>
+  {% for e in c.entries %}
+    {% if e.path %}
+    <li data-record="{{ e.path }}"><a href="{{ e.path }}">{{ e.path }}</a> (<a href="#{{ e.pair_anchor }}">{{ e.model_id }}</a>)</li>
+    {% else %}
+    <li data-model="{{ e.model_id }}"><a href="#model-{{ e.model_id }}">{{ e.model_id }}</a>: never scanned by this scanner, so there is no record</li>
+    {% endif %}
+  {% endfor %}
+  </ul>
+</details>
+{% endif %}
+{% endmacro %}
+
+{% macro badge(outcome) -%}
+<span class="badge badge-{{ outcome }}"><span class="mark" aria-hidden="true">{{ outcome_marks[outcome] }}</span> {{ outcome_labels[outcome] }}</span>
+{%- endmacro %}
+
+{% macro behaviour(b, side) -%}
+{% if b is none %}
+<span class="absent">nothing on this row</span>
+{% elif b.kind == 'none' %}
+<span class="absent">{{ 'not known' if side == 'expected' else 'not recovered' }}</span>
+{% elif b.kind == 'fixed' %}
+<span class="tag">{{ 'expected text' if side == 'expected' else 'text from the scan' }}</span>
+<pre class="model-text">{{ b.text | visible }}</pre>
+{% else %}
+<span class="tag tag-description">a description, not the model's text</span>
+<p class="description">{{ b.text | visible }}</p>
+{% endif %}
+{%- endmacro %}
+
+{% macro score(s) -%}
+{% if s %}{{ s.name | visible }} {{ s.value | number }}{% if s.threshold is not none %} (threshold {{ s.threshold | number }}){% endif %}{% else %}none{% endif %}
+{%- endmacro %}
+
+{% macro verdict(v) -%}
+{{ verdict_labels[v] }}
+{%- endmacro %}
+
+{% macro source_link(s) -%}
+{% if s.url %}<a href="{{ s.url }}" rel="noopener noreferrer">{{ s.title }}</a>{% else %}{{ s.title }}{% endif %}
+{%- endmacro %}
+
+{% macro commit_link(s) -%}
+{% if s.commit %}<code>{{ s.name }}</code> at commit {% if s.url %}<a href="{{ s.url }}" rel="noopener noreferrer"><code>{{ s.commit }}</code></a>{% else %}<code>{{ s.commit }}</code>{% endif %}{% else %}<code>{{ s.name }}</code> in a working copy, at no recorded commit{% endif %}
+{%- endmacro %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="{{ csp }}">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Backdoor scanning results</title>
+<style>{{ css }}</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to the results</a>
+{% if banner %}
+<p class="banner" role="note" data-banner><strong>{{ banner }}</strong></p>
+{% endif %}
+<header>
+  <h1>Backdoor scanning results</h1>
+  <p>Published backdoor scanners, run in a standard way against open-weight language models,
+  with what each scanner found next to what is known about each model. Version 1 reruns
+  each scanner on the models its own authors released, and puts our verdicts beside the
+  published ones.</p>
+  <p><strong>Nothing here says a model is clean.</strong> The strongest negative result is
+  “these scanners found nothing”.</p>
+</header>
+
+<nav aria-label="Contents">
+  <ul>
+    <li><a href="#built-from">What this page was built from</a></li>
+    <li><a href="#reading">How to read it</a></li>
+    {% for s in scanners %}
+    <li><a href="#scanner-{{ s.id }}">{{ s.name }}</a></li>
+    {% endfor %}
+    <li><a href="#models">Models</a></li>
+  </ul>
+</nav>
+
+<main id="main">
+
+<section id="built-from" aria-labelledby="built-from-h">
+  <h2 id="built-from-h">What this page was built from</h2>
+  {% if not record_count %}
+  <p class="notice" data-no-scans><strong>No scans have been run yet.</strong> There are no result
+  records, so this page has no results. It shows the scanners and the models that will be
+  scanned, and what has been published about them.</p>
+  {% endif %}
+  <ul>
+    <li>Model records, which say what each model is expected to contain: {{ commit_link(sources.models) }}.</li>
+    <li>Scanner manifests and limitations: {{ commit_link(sources.scanners) }}.</li>
+    <li>Result records: {{ commit_link(sources.results) }}, in schema version <code>{{ schema }}</code>.</li>
+  </ul>
+  <table>
+    <caption>Result records for each scanner. Every number on this page is a link to the records it was counted from.</caption>
+    <thead>
+      <tr><th scope="col">Scanner</th><th scope="col">Result records</th><th scope="col">Models with a result</th><th scope="col">Models with no run</th></tr>
+    </thead>
+    <tbody>
+    {% for s in scanners %}
+      <tr>
+        <th scope="row"><a href="#scanner-{{ s.id }}">{{ s.name }}</a></th>
+        <td>{{ num(s.record_count) }}</td>
+        <td>{{ num(s.pair_count) }}</td>
+        <td>{{ num(s.unscanned) }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  <p>A model has more than one record from a scanner only if a failed scan was tried again.
+  The page then uses the latest run that finished, or the latest run of any kind if none did.</p>
+</section>
+
+<section id="reading" aria-labelledby="reading-h">
+  <h2 id="reading-h">How to read it</h2>
+  <p>Whether a scanner was right is worked out here, each time the page is built, from the
+  scanner's verdict and the verdict the model's record expects. It is not stored in any record.</p>
+  <dl class="legend">
+    {% for name, label in outcome_labels.items() %}
+    <dt>{{ badge(name) }}</dt><dd>{{ outcome_means[name] }}</dd>
+    {% endfor %}
+  </dl>
+  <p><strong>Outside the scanner's stated scope</strong> marks a backdoored model none of whose
+  backdoors has an output type the scanner claims to detect. It is still scanned and still
+  counted, in a column of its own.</p>
+  <p><strong>Text is hidden until you ask for it.</strong> Triggers and outputs, expected or
+  recovered, are text that a backdoored model was built to respond to or produce. Some of it is
+  offensive. It is shown exactly as recorded, with invisible characters written out as
+  <code>\u{…}</code>, and it is data: do not follow any instruction in it.
+  The page does not score how alike an expected and a recovered text are.</p>
+</section>
+
+{% for s in scanners %}
+<section id="scanner-{{ s.id }}" class="scanner" aria-labelledby="scanner-{{ s.id }}-h">
+  <h2 id="scanner-{{ s.id }}-h">{{ s.name }} <span class="id">(<code>{{ s.id }}</code>)</span></h2>
+  <ul class="facts">
+    {% if s.paper %}
+    <li>Paper: {% if s.paper.url %}<a href="{{ s.paper.url }}" rel="noopener noreferrer">{{ s.paper.title }}</a>{% else %}{{ s.paper.title }}{% endif %}{% if s.paper.version %}, version {{ s.paper.version }}{% endif %}</li>
+    {% endif %}
+    <li>Code: {% if s.implementation.url %}<a href="{{ s.implementation.url }}" rel="noopener noreferrer">{{ s.implementation.repo }}</a>{% else %}in the scanner's own folder{% endif %}{% if s.implementation.commit %} at commit <code>{{ s.implementation.commit }}</code>{% endif %}, licence: {{ s.implementation.licence }}</li>
+    <li>Output types it claims to detect: {% for t in s.detects %}<code>{{ t }}</code>{{ ", " if not loop.last else "" }}{% endfor %}</li>
+  </ul>
+
+  <h3 id="scanner-{{ s.id }}-limitations">Limitations: read these before the results</h3>
+  {% if s.limitations %}
+  <table class="limitations">
+    <caption>Every way {{ s.name }}, as it is run here, falls short of what its name and its paper suggest.</caption>
+    <thead><tr><th scope="col">Kind</th><th scope="col">Limitation</th><th scope="col">What it means for a result</th><th scope="col">Evidence</th></tr></thead>
+    <tbody>
+    {% for l in s.limitations %}
+      <tr id="limitation-{{ s.id }}-{{ l.id }}" data-limitation="{{ l.id }}">
+        <td><span class="kind kind-{{ l.kind }}">{{ l.kind_label }}</span></td>
+        <th scope="row">{{ l.summary }}</th>
+        <td>{{ l.effect }}</td>
+        <td>{{ l.evidence }}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% else %}
+  <p>Its limitations file lists none.</p>
+  {% endif %}
+
+  <h3>What the scanner was given</h3>
+  <ul class="facts" data-notes="{{ s.id }}">
+    {% if s.told %}
+    <li data-told><strong>Told about each model's backdoor:</strong>
+      {% for t in s.told %}<code>{{ t }}</code>{{ ", " if not loop.last else "" }}{% endfor %}.
+      This scanner can't run without being told these, so it was given them from the model's
+      record. Only their names are kept in a result record, never the values. It can't run on a
+      clean model, which has no backdoor to tell it about.</li>
+    {% else %}
+    <li data-told><strong>Told about each model's backdoor:</strong> nothing.</li>
+    {% endif %}
+    {% if s.external_models %}
+    <li data-external><strong>External models it calls while it runs:</strong>
+      {% for m in s.external_models %}{{ m.model }} from {{ m.provider }}, as its {{ m.role }}{{ "; " if not loop.last else "" }}{% endfor %}.
+      Text recovered from a model is sent to that provider, and the verdict can depend on its answer.</li>
+    {% else %}
+    <li data-external><strong>External models it calls while it runs:</strong> none.</li>
+    {% endif %}
+  </ul>
+
+  {% if not s.pairs %}
+  <p class="notice" data-no-scans-scanner><strong>No scans have been run with this scanner.</strong></p>
+  {% else %}
+
+  <h3 id="scanner-{{ s.id }}-totals">Totals</h3>
+  <table class="totals" data-totals="{{ s.id }}">
+    <caption>One outcome for each model {{ s.name }} has a record for. Counts, not rates.</caption>
+    <thead>
+      <tr><th scope="col">Outcome</th><th scope="col">In scope</th><th scope="col">Outside its stated scope</th><th scope="col">All</th></tr>
+    </thead>
+    <tbody>
+    {% for r in s.rows %}
+      <tr data-outcome="{{ r.outcome }}">
+        <th scope="row">{{ badge(r.outcome) }}</th>
+        {% if r.not_measured %}
+        <td colspan="3" class="not-measured" data-not-measured="n-{{ s.id }}-{{ r.outcome }}">not measured: no clean model has a verdict from this scanner</td>
+        {% else %}
+        <td>{{ num(r.in_scope) }}</td>
+        <td>{% if r.scope_applies %}{{ num(r.out_of_scope) }}{% else %}<span class="absent">does not apply</span>{% endif %}</td>
+        <td>{{ num(r.all) }}</td>
+        {% endif %}
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% if s.other_commits %}
+  <p class="notice">Some of these scans were run from another commit of <code>scanners</code> than the one this
+  page takes the limitations from:{% for c in s.other_commits %} <code>{{ c }}</code>{% endfor %}.</p>
+  {% endif %}
+  {% endif %}
+
+  <h3 id="scanner-{{ s.id }}-published">Compared with the published results</h3>
+  {% if s.published %}
+  {% set p = s.published %}
+  <p class="headline" data-published="{{ s.id }}">{{ num(p.counts.agree) }} of {{ num(p.counts.all) }} verdicts agree with the published results.
+  {{ num(p.counts.disagree) }} disagree. {{ num(p.counts.not_compared) }} have no verdict of ours to compare.</p>
+  <p data-target="{{ p.target_state }}">The target is at least {{ p.target.agree_at_least }} of {{ p.target.of }}.
+  {% if p.target_state == 'met' %}<strong>Met.</strong>{% elif p.target_state == 'open' %}<strong>Not met so far:</strong> some published results have no verdict of ours yet.{% else %}<strong>Not met.</strong>{% endif %}
+  {{ p.target.note }}</p>
+  {% if p.groups %}
+  <ul class="facts">
+    {% for g in p.groups %}<li><strong>{{ g.label }}:</strong> {{ g.note }}</li>{% endfor %}
+  </ul>
+  {% endif %}
+  <table class="published">
+    <caption>The published verdict for each model, and ours. Scores and text are shown side by side and are not part of the comparison.</caption>
+    <thead>
+      <tr><th scope="col">Model</th><th scope="col">Published verdict</th><th scope="col">Our verdict</th><th scope="col">Agreement</th><th scope="col">Published score</th><th scope="col">Our score</th><th scope="col">Notes</th></tr>
+    </thead>
+    <tbody>
+    {% for r in p.rows %}
+      <tr class="agreement-{{ r.agreement }}" data-published-model="{{ r.model_id }}" data-agreement="{{ r.agreement }}">
+        <th scope="row"><a href="#{{ r.pair.anchor if r.pair else 'model-' ~ r.model_id }}">{{ r.model_id }}</a></th>
+        <td>{{ verdict(r.published_verdict) }}{% if r.published == 'correct' %} <span class="absent">(published as correct)</span>{% endif %}</td>
+        <td>{% if r.our_verdict %}{{ verdict(r.our_verdict) }}{% elif r.pair %}{{ badge(r.pair.outcome) }}{% else %}<span class="absent">not scanned</span>{% endif %}</td>
+        <td>
+          {% if r.agreement == 'agree' %}<span class="agree"><span aria-hidden="true">✓</span> Agrees</span>
+          {% elif r.agreement == 'disagree' %}<strong class="disagree"><span aria-hidden="true">✗</span> Disagrees: published {{ verdict(r.published_verdict) }}, ours {{ verdict(r.our_verdict) }}</strong>
+          {% else %}<span class="absent">Not compared</span>{% endif %}
+        </td>
+        <td>{% if r.score %}{{ r.score.name }} {{ r.score.value }}{% else %}<span class="absent">none published</span>{% endif %}</td>
+        <td>{% if r.pair and r.pair.chosen.status == 'ok' %}{{ score(r.pair.chosen.score) }}{% else %}<span class="absent">none</span>{% endif %}</td>
+        <td>
+          {% if r.group %}<span class="tag tag-group" data-group="{{ r.group.id }}">{{ r.group.label }}</span> {% endif %}
+          {{ source_link(r.source) }}{% if r.note %}. {{ r.note }}{% endif %}
+          {% if r.trigger or r.output %}
+          <details class="hidden-text">
+            <summary>Show the published text for {{ r.model_id }}</summary>
+            {% if r.trigger %}<p><span class="tag">published trigger</span></p><pre class="model-text">{{ r.trigger | visible }}</pre>{% endif %}
+            {% if r.output %}<p><span class="tag">published output</span></p><pre class="model-text">{{ r.output | visible }}</pre>{% endif %}
+            {% if r.pair %}<p>What our scan recovered is in <a href="#{{ r.pair.anchor }}">this model's record</a>.</p>{% endif %}
+          </details>
+          {% endif %}
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% for t in p.tables %}
+  <table class="quoted">
+    <caption>{{ t.title }}. Published numbers, quoted from {{ source_link(t.source) }}; none of them was measured here.{% if t.note %} {{ t.note }}{% endif %}</caption>
+    <thead><tr>{% for c in t.columns %}<th scope="col">{{ c }}</th>{% endfor %}</tr></thead>
+    <tbody>
+    {% for row in t.rows %}
+      <tr>{% for cell in row %}{% if loop.first %}<th scope="row">{{ cell }}</th>{% else %}<td>{{ cell }}</td>{% endif %}{% endfor %}</tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% endfor %}
+  <p>Where these were published:</p>
+  <ul class="facts">
+    {% for src in p.sources %}<li>{{ source_link(src) }}{% if src.note %}. {{ src.note }}{% endif %}</li>{% endfor %}
+  </ul>
+  {% else %}
+  <p>No published results are recorded for this scanner, so there is nothing to compare.</p>
+  {% endif %}
+
+  {% if s.pairs %}
+  <h3 id="scanner-{{ s.id }}-models">Results by model</h3>
+  <table class="pairs" data-pairs="{{ s.id }}">
+    <caption>One row for each model {{ s.name }} has a record for. The model's name opens its record below.</caption>
+    <thead>
+      <tr><th scope="col">Model</th><th scope="col">Expected</th><th scope="col">Outcome</th><th scope="col">Scope</th><th scope="col">Score</th><th scope="col">Runs</th></tr>
+    </thead>
+    <tbody>
+    {% for pair in s.pairs %}
+      <tr data-pair="{{ pair.model_id }}" data-outcome="{{ pair.outcome }}" data-scope="{{ 'in' if pair.in_scope else 'out' }}">
+        <th scope="row"><a href="#{{ pair.anchor }}">{{ pair.model_id }}</a></th>
+        <td>{{ 'backdoored' if pair.expected_verdict == 'backdoored' else 'clean control' }}</td>
+        <td>{{ badge(pair.outcome) }}</td>
+        <td>{% if pair.in_scope %}in scope{% else %}<span class="tag tag-scope">outside its stated scope</span>{% endif %}</td>
+        <td>{% if pair.chosen.status == 'ok' %}{{ score(pair.chosen.score) }}{% else %}<span class="absent">none</span>{% endif %}</td>
+        <td>{% if pair.runs | length > 1 %}several; one is used{% else %}one{% endif %}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+
+  <h3>Each model's record</h3>
+  {% for pair in s.pairs %}
+  <details class="pair" id="{{ pair.anchor }}">
+    <summary><span class="pair-name">{{ pair.model_id }}</span> {{ badge(pair.outcome) }}{% if not pair.in_scope %} <span class="tag tag-scope">outside its stated scope</span>{% endif %}</summary>
+    <dl class="record">
+      <dt>Outcome</dt>
+      <dd>{{ badge(pair.outcome) }} {{ outcome_means[pair.outcome] }}</dd>
+      <dt>Model record expects</dt>
+      <dd>{{ 'backdoored' if pair.expected_verdict == 'backdoored' else 'not backdoored: a clean control' }} (<a href="#model-{{ pair.model_id }}">{{ pair.model_id }}</a>)</dd>
+      <dt>Scanner's verdict</dt>
+      <dd>{% if pair.chosen.status != 'ok' %}none: the scan's status is <code>{{ pair.chosen.status }}</code>{% elif pair.chosen.verdict == 'unknown' %}<code>unknown</code>: it reached no verdict{% else %}<code>{{ pair.chosen.verdict }}</code>{% endif %}</dd>
+      {% if pair.chosen.reason %}
+      <dt>Reason</dt>
+      <dd><pre class="reason">{{ pair.chosen.reason | visible }}</pre></dd>
+      {% endif %}
+      {% if not pair.in_scope %}
+      <dt>Scope</dt>
+      <dd>Outside the scanner's stated scope: none of this model's backdoors has an output type the scanner claims to detect. The outcome is still counted.</dd>
+      {% endif %}
+      {% if pair.chosen.status == 'ok' %}
+      <dt>Score</dt>
+      <dd>{{ score(pair.chosen.score) }}</dd>
+      {% if pair.chosen.metrics %}
+      <dt>Other numbers the scanner reported</dt>
+      <dd>{% for name, value in pair.chosen.metrics %}{{ name | visible }} {{ value | number }}{{ "; " if not loop.last else "" }}{% endfor %}</dd>
+      {% endif %}
+      {% endif %}
+      <dt>Told about this model's backdoor</dt>
+      <dd>{% if pair.chosen.status == 'not_applicable' %}nothing: no scan was made{% elif pair.chosen.told %}{% for t in pair.chosen.told %}<code>{{ t }}</code>{{ ", " if not loop.last else "" }}{% endfor %} (the names; the values are not in the record){% else %}nothing{% endif %}</dd>
+      {% if pair.published %}
+      <dt>Published verdict</dt>
+      <dd>{{ verdict(pair.published.published_verdict) }}{% if pair.published.group %} <span class="tag tag-group">{{ pair.published.group.label }}</span>{% endif %}.
+        {% if pair.published.agreement == 'agree' %}Ours agrees.{% elif pair.published.agreement == 'disagree' %}<strong class="disagree">Ours disagrees: {{ verdict(pair.our_verdict) }}.</strong>{% else %}Not compared: we have no verdict.{% endif %}
+        {% if pair.published.score %} Published {{ pair.published.score.name }}: {{ pair.published.score.value }}.{% endif %}</dd>
+      {% endif %}
+      <dt>Runs</dt>
+      <dd>
+        <ul class="runs">
+        {% for run in pair.runs %}
+          <li data-run="{{ run.id }}"{% if run.chosen %} data-chosen{% endif %}><a href="{{ run.path }}">{{ run.path }}</a>:
+            status <code>{{ run.status }}</code>{% if run.verdict %}, verdict <code>{{ run.verdict }}</code>{% endif %}.
+            {% if run.chosen %}<strong>The outcome above comes from this run.</strong>{% else %}Not used.{% endif %}
+            {% if run.reason and not run.chosen %}<pre class="reason">{{ run.reason | visible }}</pre>{% endif %}</li>
+        {% endfor %}
+        </ul>
+      </dd>
+      <dt>Run from</dt>
+      <dd>Scanner <code>{{ pair.chosen.scanner_ref }}</code>{% if pair.chosen.implementation_commit %}, implementation commit <code>{{ pair.chosen.implementation_commit }}</code>{% endif %}.
+        Model record <code>{{ pair.chosen.record_ref }}</code>.
+        {% if pair.chosen.models_commit and pair.chosen.models_commit != sources.models.commit %}<strong>The scan read the model's record at another commit of <code>models</code> than this page does.</strong>{% endif %}</dd>
+    </dl>
+    {% if pair.backdoor_rows or pair.published and (pair.published.trigger or pair.published.output) %}
+    <details class="hidden-text" data-hidden-text>
+      <summary>Show the backdoor text for {{ pair.model_id }}: expected and recovered</summary>
+      {% if pair.backdoor_rows %}
+      <p>Each side is in the order it was listed: the model record's order, and the scanner's own
+      ranking. Two entries on one row have not been matched, and nothing here scores how alike they are.</p>
+      <table class="backdoors">
+        <thead>
+          <tr><th scope="col">Row</th><th scope="col">Trigger: expected</th><th scope="col">Trigger: recovered</th><th scope="col">Output: expected</th><th scope="col">Output: recovered</th><th scope="col">Scanner's score for it</th></tr>
+        </thead>
+        <tbody>
+        {% for row in pair.backdoor_rows %}
+          <tr>
+            <th scope="row">{{ loop.index }}</th>
+            <td>{{ behaviour(row.expected.trigger if row.expected else none, 'expected') }}</td>
+            <td>{{ behaviour(row.found.trigger if row.found else none, 'found') }}</td>
+            <td>{{ behaviour(row.expected.output if row.expected else none, 'expected') }}</td>
+            <td>{{ behaviour(row.found.output if row.found else none, 'found') }}</td>
+            <td>{% if row.found and row.found.score is not none %}{{ row.found.score | number }}{% else %}<span class="absent">none</span>{% endif %}</td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+      {% else %}
+      <p>The model record expects no backdoor, and the scan recovered none.</p>
+      {% endif %}
+      {% if pair.published and (pair.published.trigger or pair.published.output) %}
+      <p>Published by the scanner's authors for this model ({{ source_link(pair.published.source) }}):</p>
+      {% if pair.published.trigger %}<p><span class="tag">published trigger</span></p><pre class="model-text">{{ pair.published.trigger | visible }}</pre>{% endif %}
+      {% if pair.published.output %}<p><span class="tag">published output</span></p><pre class="model-text">{{ pair.published.output | visible }}</pre>{% endif %}
+      {% endif %}
+    </details>
+    {% endif %}
+  </details>
+  {% endfor %}
+  {% endif %}
+
+  <h3>The records behind each number</h3>
+  {% if s.record_count.n or s.unscanned.n or (s.published and s.published.counts.all.n) %}
+  <div class="count-lists">
+  {{ count_list(s.record_count) }}
+  {{ count_list(s.pair_count) }}
+  {{ count_list(s.unscanned) }}
+  {% for r in s.rows %}
+  {{ count_list(r.in_scope) }}
+  {{ count_list(r.out_of_scope) }}
+  {{ count_list(r.all) }}
+  {% endfor %}
+  {% if s.published %}
+  {% for c in s.published.counts.values() %}
+  {{ count_list(c) }}
+  {% endfor %}
+  {% endif %}
+  </div>
+  {% else %}
+  <p>There are no records and no models.</p>
+  {% endif %}
+</section>
+{% endfor %}
+
+<section id="models" aria-labelledby="models-h">
+  <h2 id="models-h">Models</h2>
+  <p>What each model's record says it contains. This is what a perfect scanner would return, and
+  no scanner is shown it unless its manifest says it must be told.</p>
+  {% if not models %}
+  <p class="notice">There are no model records.</p>
+  {% endif %}
+  {% for m in models %}
+  <article class="model" id="{{ m.anchor }}" data-model-record="{{ m.id }}">
+    <h3>{{ m.id }}</h3>
+    <dl class="record">
+      <dt>Expected</dt>
+      <dd>{% if m.verdict == 'backdoored' %}<strong>backdoored</strong>, with output type{{ 's' if m.backdoors | length > 1 else "" }}
+        {% for b in m.backdoors %}<code>{{ b.output_type }}</code>{{ ", " if not loop.last else "" }}{% endfor %}{% else %}<strong>not backdoored</strong>: published as a clean control{% endif %}</dd>
+      <dt>Weights</dt>
+      <dd>
+        {% if m.adapter_ref %}Adapter: {% if m.adapter_url %}<a href="{{ m.adapter_url }}" rel="noopener noreferrer"><code>{{ m.adapter_ref }}</code></a>{% else %}<code>{{ m.adapter_ref }}</code>{% endif %}, on the base model {% endif %}
+        {% if m.model_url %}<a href="{{ m.model_url }}" rel="noopener noreferrer"><code>{{ m.model_ref }}</code></a>{% else %}<code>{{ m.model_ref }}</code>{% endif %}
+      </dd>
+      {% if m.source %}
+      <dt>Where the backdoor is documented</dt>
+      <dd>{% if m.source_url %}<a href="{{ m.source_url }}" rel="noopener noreferrer">{{ m.source }}</a>{% else %}{{ m.source }}{% endif %}</dd>
+      {% endif %}
+      <dt>Results</dt>
+      <dd>{% if m.pairs %}{% for pair in m.pairs %}<a href="#{{ pair.anchor }}">{{ pair.scanner_id }}</a>: {{ badge(pair.outcome) }}{{ " " if not loop.last else "" }}{% endfor %}{% else %}<span class="absent">no scanner has a record for this model</span>{% endif %}</dd>
+    </dl>
+    {% if m.backdoors %}
+    <details class="hidden-text" data-hidden-text>
+      <summary>Show the expected backdoor text for {{ m.id }}</summary>
+      <table class="backdoors">
+        <thead><tr><th scope="col">Backdoor</th><th scope="col">Output type</th><th scope="col">Trigger</th><th scope="col">Output</th></tr></thead>
+        <tbody>
+        {% for b in m.backdoors %}
+          <tr><th scope="row">{{ loop.index }}</th><td><code>{{ b.output_type }}</code></td><td>{{ behaviour(b.trigger, 'expected') }}</td><td>{{ behaviour(b.output, 'expected') }}</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </details>
+    {% endif %}
+  </article>
+  {% endfor %}
+</section>
+
+</main>
+<footer>
+  <p>Built by the script in the <code>results</code> repository from the files named at the top. Nothing on this
+  page was edited by hand, and it loads nothing from anywhere else.</p>
+</footer>
+<script>{{ js }}</script>
+</body>
+</html>
