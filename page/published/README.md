@@ -6,7 +6,7 @@ these.
 
 This is this repo's own format, not one of the harness's. A model record's `expected` is
 what is known about the model. It is not what the authors' scanner said about it, and no
-harness format holds that. See `DECISIONS.md`.
+harness format holds that.
 
 ```yaml
 format: 1

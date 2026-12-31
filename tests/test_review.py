@@ -431,36 +431,21 @@ def workflow():
     return yaml.safe_load(WORKFLOW.read_text())
 
 
-def test_the_org_token_reaches_only_the_steps_that_fetch():
+def test_no_job_is_given_a_secret_and_make_runs_offline():
     text = WORKFLOW.read_text()
-    assert "git config" not in text
+    assert "git config" not in text and "secrets." not in text
     jobs = workflow()["jobs"]
-    holders = 0
+    makes = 0
     for name, job in jobs.items():
-        assert "secrets." not in json.dumps(job.get("env", {})), f"{name} gives every step a secret"
-        for step in job["steps"]:
-            if "secrets." not in json.dumps(step):
-                continue
-            holders += 1
-            fetches = step.get("run") == "sh scripts/fetch-dependencies" or step.get(
-                "uses", ""
-            ).startswith("actions/checkout@")
-            assert fetches, f"{name}: a step that doesn't fetch is given a secret"
-            # A job that is given the token never runs for a pull request, and reads it
-            # from an environment that a person limits to main.
-            assert job["environment"] == "org-read"
-            assert job["if"] == "github.event_name != 'pull_request'"
+        assert "environment" not in job, f"{name} names an environment"
         for step in job["steps"]:
             if "make" in step.get("run", ""):
+                makes += 1
                 assert step.get("env", {}) == {"UV_OFFLINE": "1"}
-    assert holders == 3
-
-
-def test_a_pull_request_is_checked_with_no_secret_at_all():
-    job = workflow()["jobs"]["check-pull-request"]
-    assert job["if"] == "github.event_name == 'pull_request'"
-    assert "secrets." not in json.dumps(job) and "environment" not in job
-    assert [s.get("run") for s in job["steps"]][-2:] == [
+    assert makes == 2
+    # Every event is checked, pull requests included.
+    assert "if" not in jobs["check"]
+    assert [s.get("run") for s in jobs["check"]["steps"]][-2:] == [
         "sh scripts/fetch-dependencies",
         "make check",
     ]
@@ -480,41 +465,6 @@ def test_the_job_that_holds_the_identity_token_runs_only_pinned_code():
         for step in job["steps"]:
             if "uses" in step:
                 assert re.fullmatch(r"[\w-]+/[\w-]+@[0-9a-f]{40}", step["uses"]), step["uses"]
-
-
-def fetch_dependencies(tmp_path, token):
-    """Run scripts/fetch-dependencies with a stand-in for uv that records what it was given."""
-    tools = tmp_path / "bin"
-    tools.mkdir()
-    log = tmp_path / "uv.log"
-    fake = tools / "uv"
-    fake.write_text(
-        f'#!/bin/sh\necho "$@" > "{log}"\nenv | grep "^GIT_CONFIG" >> "{log}"\nexit 0\n'
-    )
-    fake.chmod(0o755)
-    env = {"PATH": f"{tools}:/usr/bin:/bin", "HOME": str(tmp_path)}
-    if token:
-        env["ORG_READ_TOKEN"] = token
-    done = subprocess.run(
-        ["sh", "scripts/fetch-dependencies"], cwd=REPO, env=env, capture_output=True, text=True
-    )
-    assert done.returncode == 0, done.stderr
-    return log.read_text(), done.stdout + done.stderr
-
-
-def test_the_token_is_passed_to_git_for_one_command_and_written_nowhere(tmp_path):
-    log, said = fetch_dependencies(tmp_path, "not-a-real-token")
-    assert log.startswith("sync --locked\n")
-    assert (
-        "GIT_CONFIG_KEY_0=url.https://x-access-token:not-a-real-token@github.com/.insteadOf" in log
-    )
-    assert "not-a-real-token" not in said
-    assert not (tmp_path / ".gitconfig").exists()  # HOME was tmp_path: no git config written
-
-
-def test_with_no_token_nothing_is_passed_to_git(tmp_path):
-    log, _ = fetch_dependencies(tmp_path, None)
-    assert log == "sync --locked\n"
 
 
 def test_a_refusal_message_cannot_carry_hidden_text_or_run_on():

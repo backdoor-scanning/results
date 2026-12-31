@@ -5,11 +5,6 @@
 # What a person has to set up for this to work is in README.md, under "Deploying".
 # The file's name is part of the Trusted Publisher's claims on Hugging Face: if you rename
 # it, change the publisher too.
-#
-# While the harness, models or scanners repo is private, fetching them needs a GitHub
-# token, ORG_READ_TOKEN. It is a secret of the environment `org-read`, which a person
-# limits to the main branch, so that a pull request's own code and workflow can never
-# read it. The token is given only to the steps that fetch, never to `make`.
 name: Check and deploy
 
 on:
@@ -26,31 +21,9 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  # On main: fetch with the token, then check with no token and no network for uv.
+  # Fetch first, then check with no network for uv. No job here is given a secret.
   check:
     name: make check
-    if: github.event_name != 'pull_request'
-    runs-on: ubuntu-latest
-    environment: org-read
-    steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-        with:
-          persist-credentials: false
-      - uses: astral-sh/setup-uv@20cfd1bf945f4377ade1205e4dbc17946fc9a30d # v10.0.1
-      - name: Fetch the locked dependencies, the harness among them
-        env:
-          ORG_READ_TOKEN: ${{ secrets.ORG_READ_TOKEN }}
-        run: sh scripts/fetch-dependencies
-      - name: make check
-        env:
-          UV_OFFLINE: "1"
-        run: make check
-
-  # On a pull request: the same check with no token at all. It can only fetch the harness
-  # once that repo is public; until then this job fails at its first step, and says why.
-  check-pull-request:
-    name: make check (pull request, no token)
-    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
@@ -68,7 +41,6 @@ jobs:
     name: Build the page
     if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
-    environment: org-read
     steps:
       # The model records and the scanner files are submodules, each pinned by this repo.
       # Not recursive: the scanners repo's own submodules are the scanners' code, some of
@@ -77,11 +49,8 @@ jobs:
         with:
           persist-credentials: false
           submodules: true
-          token: ${{ secrets.ORG_READ_TOKEN || github.token }}
       - uses: astral-sh/setup-uv@20cfd1bf945f4377ade1205e4dbc17946fc9a30d # v10.0.1
       - name: Fetch the locked dependencies, the harness among them
-        env:
-          ORG_READ_TOKEN: ${{ secrets.ORG_READ_TOKEN }}
         run: sh scripts/fetch-dependencies
       - name: make page
         env:

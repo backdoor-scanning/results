@@ -14,7 +14,7 @@ built from them. The specification is `docs/v1-plan.md` in the `docs` repo: sect
 - Never fake a result, stub a scanner, or loosen a check to make a test pass. "It doesn't
   work, and here's why" is an acceptable outcome.
 - If the specification doesn't cover a choice, pick the option closest to it and add it
-  to `DECISIONS.md`, with the alternative you rejected.
+  to your report, with the alternative you rejected.
 - If the specification is wrong, say so in your report. Don't quietly build something else.
 - Commit in small steps. Don't publish anything outside the project's GitHub repos,
   and don't contact anyone outside the project.
@@ -23,7 +23,7 @@ built from them. The specification is `docs/v1-plan.md` in the `docs` repo: sect
 ## What done means
 
 `make check` passes in a fresh clone of your commit, you ran what you changed, every new
-behaviour has a test you saw fail first, `DECISIONS.md` is current, and what isn't done
+behaviour has a test you saw fail first, and what isn't done
 is listed. A report has four parts: what was done, the commands run with their output,
 what was not done, and the decisions made.
 

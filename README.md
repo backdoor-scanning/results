@@ -91,15 +91,6 @@ Nothing is deployed until a person has done all of this:
 3. **In this GitHub repo, under Settings, Variables,** add the repository variable
    `HF_SPACE` with the Space's name as `organisation/space-name`. The deploy job is
    skipped while it is unset.
-4. **While `harness`, `models` or `scanners` is private,** create a GitHub environment
-   named `org-read` in this repo (Settings, Environments), limit its deployment branches
-   to `main`, and add to it the secret `ORG_READ_TOKEN`: a fine-grained GitHub token that
-   can read the contents of those three repos and nothing else. It is a GitHub token, not
-   a Hugging Face one. Make it an environment secret, not a repository secret, so that
-   no other branch can read it. It isn't needed once the repos are public.
-
-Until step 4 is done the check and page jobs fail when they fetch, and say why. A pull
-request is checked with no token at all, which only works once the harness is public.
 The workflow tells `hub-sync` which version of the `hf` tool to use; bump `hf_version`
 there by hand.
 
